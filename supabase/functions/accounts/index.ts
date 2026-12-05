@@ -17,8 +17,6 @@ const cleanName = (value: unknown) => typeof value === 'string' ? value.trim().r
 const surnameUsername = (surname: string) => surname.normalize('NFKD').replace(/\p{Mark}/gu,'').toLowerCase()
   .replace(/['’]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,32).replace(/-$/,'')
 const initialPassword = Deno.env.get('CIAS_NEW_ACCOUNT_PASSWORD')
-const localTestAccounts = new URL(url).hostname === 'kong' && !Deno.env.get('SB_REGION') &&
-  Deno.env.get('CIAS_SKIP_NEW_ACCOUNT_PASSWORD_CHANGE') === '1'
 
 Deno.serve(async (request) => {
   const headers = {
@@ -129,7 +127,7 @@ Deno.serve(async (request) => {
         const id = created.data.user.id
         const added = await admin.rpc('account_create_profile',{
           actor:actor.id,new_id:id,login_name:username,person_name:fullName,office_designation:access.designation,
-          new_role:access.system_role,slot:access.admin_slot,permissions:access.capabilities,change_password:!localTestAccounts,
+          new_role:access.system_role,slot:access.admin_slot,permissions:access.capabilities,change_password:false,
         })
         if (added.error) {
           await admin.auth.admin.deleteUser(id)

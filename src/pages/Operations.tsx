@@ -190,7 +190,7 @@ export function Settings({user}:{user:Profile}) {
         <ErrorText issue={save.error}/>
       </form>
     </Card>
-    <Card title="Account security"><Button onClick={()=>setPassword(true)}>Change password</Button></Card></div>
+    <Card title="Account security" description="Change your password whenever you need to."><Button onClick={()=>setPassword(true)}>Change password</Button></Card></div>
     {password && <Dialog title="Change password" close={()=>setPassword(false)}><PasswordForm/></Dialog>}
   </>
 }
@@ -254,7 +254,7 @@ export function Administration({user}:{user:Profile}) {
   {editing && <AccountEditor person={editing==='new' ? null : editing} close={()=>setEditing(null)} save={data=>update.mutate(data)} busy={update.isPending} issue={update.error}/>}
   {reset && <Dialog title={'Reset password for '+reset.username} close={()=>setReset(null)}><form className="form-grid" onSubmit={e=>{e.preventDefault();update.mutate({action:'reset',id:reset.id,password:values(e.currentTarget).password})}}>
     <Field label="Temporary password" wide><input name="password" type="password" required minLength={12} maxLength={72} autoComplete="new-password"/></Field>
-    <p className="muted wide">This revokes existing sessions and requires a password change on the next sign-in.</p><ErrorText issue={update.error}/>
+    <p className="muted wide">This revokes existing sessions. The staff member can sign in with the new password.</p><ErrorText issue={update.error}/>
     <div className="dialog-actions wide"><Button variant="primary" type="submit" disabled={update.isPending}>Reset password</Button></div>
   </form></Dialog>}
   </>

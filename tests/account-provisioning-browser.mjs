@@ -54,6 +54,18 @@ try {
     const newUser=await browser.newPage()
     await newUser.goto(url)
     await signIn(newUser,username,initialPassword)
+    if (index===0) {
+      await newUser.getByRole('link',{name:'Settings',exact:true}).click()
+      await newUser.getByRole('button',{name:'Change password',exact:true}).click()
+      const passwordForm=newUser.getByRole('dialog',{name:'Change password'})
+      const newPassword='UpdatedPass'+suffix
+      await passwordForm.getByLabel('Current password',{exact:true}).fill(initialPassword)
+      await passwordForm.getByLabel('New password',{exact:true}).fill(newPassword)
+      await passwordForm.getByLabel('Confirm password',{exact:true}).fill(newPassword)
+      await passwordForm.getByRole('button',{name:'Change password',exact:true}).click()
+      await newUser.getByRole('heading',{name:'Sign in to CIAS'}).waitFor()
+      await signIn(newUser,username,newPassword)
+    }
     await newUser.getByRole('button',{name:'Account menu',exact:true}).click()
     await newUser.getByText('@'+username,{exact:true}).waitFor()
     await newUser.getByRole('button',{name:'Sign out',exact:true}).click()
@@ -62,7 +74,7 @@ try {
   const signup=await client().auth.signUp({email:'signup-'+suffix+'@identity.cias.invalid',password:initialPassword})
   assert.ok(signup.error,'Public signup must stay disabled.')
   assert.match(status.API_URL,/^http:\/\/127\.0\.0\.1:/)
-  console.log('Verified Superadmin-only account creation, surname collision handling and local first sign-in.')
+  console.log('Verified Superadmin-only account creation, surname collision handling, direct first sign-in and optional password changes.')
 } finally {
   await browser.close()
   const records=await ok(service.from('profiles').select('id,username,full_name').in('username',usernames))

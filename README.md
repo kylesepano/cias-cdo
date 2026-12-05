@@ -33,7 +33,7 @@ try {
 
 `-MaskInput` is available in PowerShell 7. Use an equivalent masked prompt or an approved secret store if using a different shell. The roster JSON is a list of objects with `username`, `full_name`, `designation`, and `access`. Supported access values are `superadmin`, `head`, `supervisor`, `admin`, `office_admin`, `lead`, and `auditor`. Use dummy personnel for a test or staging project.
 
-The current local test roster skips the first-login password change. To apply the same setting when provisioning a fresh local test database, set `CIAS_SKIP_INITIAL_PASSWORD_CHANGE=1` for the provisioning command. The option also applies to already-provisioned accounts in that roster. Hosted provisioning requires the first-login password change.
+The roster can sign in immediately. Staff can change their password from **Settings → Account security**.
 
 | Office assignment | System role and capabilities |
 | --- | --- |
@@ -47,7 +47,7 @@ The current local test roster skips the first-login password change. To apply th
 
 Sign-in uses normalized lowercase usernames in the app and confirmed username-based identities under the reserved `identity.cias.invalid` domain in Supabase. Protected modules require an active profile, a current Auth session, and completion of any required password change. The Admin and Superadmin limits are database-enforced. The Superadmin can provision, deactivate, reactivate, reset passwords, and revoke sessions under Administration. Account recovery is staff-assisted.
 
-In **Administration → Add account**, enter the staff member’s first and last names. CIAS generates the username from the lowercase surname, joins the parts of a compound surname with hyphens, and adds a number if the username is already taken. The account function reads the initial password from the server-side `CIAS_NEW_ACCOUNT_PASSWORD` setting. Set it in `supabase/functions/.env` for local use or in Edge Function Secrets for a hosted project. The password must meet the project's Auth policy. The local Supabase stack also supports `CIAS_SKIP_NEW_ACCOUNT_PASSWORD_CHANGE=1` for test accounts added through the form. Hosted accounts added through the form require a change at first sign-in.
+In **Administration → Add account**, enter the staff member’s first and last names. CIAS generates the username from the lowercase surname, joins the parts of a compound surname with hyphens, and adds a number if the username is already taken. The account function reads the initial password from the server-side `CIAS_NEW_ACCOUNT_PASSWORD` setting. Set it in `supabase/functions/.env` for local use or in Edge Function Secrets for a hosted project. The password must meet the project's Auth policy.
 
 ## Office workflows
 
@@ -89,23 +89,24 @@ The simulator browser test requires a local stack with an empty shared office an
 
 `npm run qa:office` exercises the local roster in Edge using forms, menus, and other browser controls. Set `CIAS_QA_PASSWORD` for the test roster. It leaves clearly labeled synthetic data in the two previous full months. `CIAS_QA_PHASE` can select individual checks, such as `calendar,reports`. Verified Word downloads go to the temporary output folder printed after the run.
 
-The operator can run `node tests/local-roster.mjs` with `CIAS_ROSTER_FILE` and `CIAS_TEMP_PASSWORD` set. For a roster configured to skip the first-login password change, also set `CIAS_SKIP_INITIAL_PASSWORD_CHANGE=1`. The test verifies each local account's role and access to the protected calendar.
+The operator can run `node tests/local-roster.mjs` with `CIAS_ROSTER_FILE` and `CIAS_TEMP_PASSWORD` set. The test verifies each local account's role and access to the protected calendar.
 
 ## Host on approved Supabase and Cloudflare Pages projects
 
-1. Use a dedicated CIAS Supabase project and separate test project. Enable the email/password provider while turning off **Allow new users to sign up** and anonymous sign-ins. Enable email confirmation, set the hosted minimum password length to at least 12, and configure a short access-token lifetime. Review Auth and gateway rate limits and validate generic login errors against that exact project. The Edge Function additionally limits attempts per normalized username. [Supabase Auth configuration](https://supabase.com/docs/guides/auth/general-configuration)
+1. Use a dedicated CIAS Supabase project and separate test project. Enable the email/password provider while turning off **Allow new users to sign up** and anonymous sign-ins. Enable email confirmation and configure the password policy and access-token lifetime. The initial password comes from the server-side `CIAS_NEW_ACCOUNT_PASSWORD` secret. Review Auth and gateway rate limits and validate generic login errors against that exact project. The Edge Function additionally limits attempts per normalized username. [Supabase Auth configuration](https://supabase.com/docs/guides/auth/general-configuration)
 2. Link the project using the Supabase CLI. Apply the migrations with `supabase db push` and deploy `supabase functions deploy accounts --no-verify-jwt`. Login is a public entry point. Other operations validate the user through GoTrue and check the scoped profile before performing privileged changes. The Supabase runtime supplies its server-side connection settings. Enable and verify pg_cron and Realtime for the migrated tables. Check that the private bucket access policy is present. [Supabase RLS](https://supabase.com/docs/guides/database/postgres/row-level-security)
-3. Provision dummy accounts first and verify username-only sign-in, confirmation, revocation, deactivation, and the disabled signup endpoint. For an approved hosted roster, set `CIAS_ALLOW_REMOTE=approved` and associate each row's `password_env` with a distinct temporary secret of at least 12 characters. The provisioning script rejects shared hosted credentials. Keep roster data and server keys in approved storage. [Supabase production security checklist](https://supabase.com/docs/guides/security/production-checklist)
+3. Provision the staff roster with `CIAS_ALLOW_REMOTE=approved` and set `CIAS_TEMP_PASSWORD` to the initial password for the roster. A row can use `password_env` to select a different password from the environment. Verify username-only sign-in, revocation, deactivation, and the disabled signup endpoint. Keep roster data and server keys in approved storage. [Supabase production security checklist](https://supabase.com/docs/guides/security/production-checklist)
 4. In Cloudflare Pages, connect the private GitHub repository, use `npm run build`, and publish `dist`. Configure `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` or `VITE_SUPABASE_PUBLISHABLE_KEY` for the intended environment. Use a staging Supabase project for previews. Set only the public frontend credentials in Pages. Test direct SPA links and redirects on the deployed address. [Cloudflare Pages build configuration](https://developers.cloudflare.com/pages/configuration/build-configuration/)
 
 ### Vercel
 
-Link the CLI to the existing CIAS Supabase project and apply pending migrations through `202611190011_remove_sample_calendar.sql`. The simulator uses CIAS Auth and the existing frontend Supabase connection. [Supabase migration workflow](https://supabase.com/docs/guides/local-development/database-migrations)
+Link the CLI to the existing CIAS Supabase project and apply all pending migrations. Deploy the `accounts` Edge Function so the hosted frontend can sign staff in. The simulator uses CIAS Auth and the existing frontend Supabase connection. [Supabase migration workflow](https://supabase.com/docs/guides/local-development/database-migrations)
 
 ```powershell
 npx supabase@latest login
 npx supabase@latest link --project-ref YOUR_PROJECT_REF
 npx supabase@latest db push --remote
+npx supabase@latest functions deploy accounts --no-verify-jwt
 ```
 
 For a fresh hosted deployment, provision the private staff roster using the instructions above. For an existing hosted project, the Superadmin can add **Kim Lao** in **Administration → Add account** with the designation **Assistant CIAS Head**, the **Employee** system role, and `task:create`, `task:review`, `engagement:create`, `leave:approve`, and `reports:view`. With Cherrybelle Lao already using `lao`, the next available surname username is `lao2`.

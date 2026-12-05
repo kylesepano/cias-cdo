@@ -1,4 +1,4 @@
-﻿import { readFile } from 'node:fs/promises'
+import { readFile } from 'node:fs/promises'
 import { createClient } from '@supabase/supabase-js'
 
 const { SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, CIAS_TEMP_PASSWORD, CIAS_ROSTER_FILE } = process.env
@@ -6,12 +6,8 @@ if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY || !CIAS_ROSTER_FILE || !CIAS_TE
   throw new Error('Provide the Supabase URL, server key, roster file and a temporary password of at least 8 characters.')
 }
 const remote = !['127.0.0.1','localhost','[::1]'].includes(new URL(SUPABASE_URL).hostname)
-const skipInitialChange = process.env.CIAS_SKIP_INITIAL_PASSWORD_CHANGE === '1'
-if (remote && skipInitialChange) {
-  throw new Error('Skipping the initial password change is available only on a local Supabase instance.')
-}
-if (remote && (process.env.CIAS_ALLOW_REMOTE !== 'approved' || CIAS_TEMP_PASSWORD.length < 12)) {
-  throw new Error('Hosted provisioning requires an approved target and temporary passwords of at least 12 characters.')
+if (remote && process.env.CIAS_ALLOW_REMOTE !== 'approved') {
+  throw new Error('Set CIAS_ALLOW_REMOTE=approved to provision the selected hosted project.')
 }
 const roster = JSON.parse(await readFile(CIAS_ROSTER_FILE,'utf8'))
 const defaults = ['calendar:manage','notices:manage','reports:view','directory:edit','leave:approve']
@@ -30,10 +26,8 @@ if (!Array.isArray(roster) || roster.filter(person => person.access === 'superad
     new Set(roster.map(person => person.username)).size !== roster.length) {
   throw new Error('The roster requires unique lowercase usernames, names and access mappings, including exactly one superadmin.')
 }
-if (remote && (roster.some(person => typeof person.password_env !== 'string') ||
-    new Set(roster.map(person => process.env[person.password_env])).size !== roster.length ||
-    roster.some(person => (process.env[person.password_env] || '').length < 12))) {
-  throw new Error('Hosted users require distinct temporary passwords from individual environment variables.')
+if (roster.some(person => person.password_env && (process.env[person.password_env] || '').length < 8)) {
+  throw new Error('Supply a password of at least 8 characters for each configured password_env variable.')
 }
 const client = createClient(SUPABASE_URL,SUPABASE_SERVICE_ROLE_KEY,{ auth:{ autoRefreshToken:false,persistSession:false } })
 const { data: existing, error: lookupError } = await client.from('profiles').select('username,system_role').eq('system_role','superadmin').eq('active',true).maybeSingle()
@@ -60,11 +54,3 @@ for (const person of [...roster].sort((a,b) => Number(b.access === 'superadmin')
   }
   console.log('Provisioned:',person.username)
 }
-
-if (skipInitialChange) {
-  const { error } = await client.from('profiles').update({must_change_password:false})
-    .in('username',roster.map(person=>person.username))
-  if (error) throw new Error('Unable to remove the initial password-change requirement for the local roster.')
-  console.log('First-login password change disabled for the local roster.')
-}
-
