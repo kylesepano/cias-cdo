@@ -30,8 +30,8 @@ const identity=z.object({username:z.string().trim().toLowerCase().regex(/^[a-z0-
   password:z.string().min(1,'Enter your password.').max(128)})
 const nav = [
   {title:'WORKSPACE',items:[
-    {href:'/',label:'Calendar',icon:CalendarDays},{href:'/office-simulator',label:'Office Simulator',icon:Box},
-    {href:'/dashboard',label:'Dashboard',icon:LayoutDashboard},
+    {href:'/dashboard',label:'Dashboard',icon:LayoutDashboard},{href:'/',label:'Calendar',icon:CalendarDays},
+    {href:'/office-simulator',label:'Office Simulator',icon:Box},
     {href:'/tasks',label:'My Tasks',icon:ClipboardList},{href:'/engagements',label:'Audit Engagements',icon:FolderOpen},
   ]},
   {title:'OFFICE',items:[
