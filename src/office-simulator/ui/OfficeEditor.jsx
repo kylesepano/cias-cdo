@@ -7,10 +7,11 @@ const categories = {
   desk: 'Cubicles & executive desks', service: 'Office furniture', storage: 'Utility storage', 'water-storage': 'Water storage', plant: 'Plants',
   'paper-box': 'Paper storage', mop: 'Cleaning supplies',
   rug: 'Rugs', table: 'Side tables', 'rectangular-table': 'Rectangular tables', 'round-table': 'Round tables', chair: 'Chairs',
-  oven: 'Ovens', 'small-printer': 'Small printers', cabinet: 'Storage cabinets', dispenser: 'Water dispensers', wall: 'Partitions', entrance: 'Main entrance',
+  oven: 'Ovens', 'small-fridge': 'Fridges', 'small-printer': 'Small printers', cabinet: 'Storage cabinets',
+  dispenser: 'Water dispensers', wall: 'Partitions', entrance: 'Main entrance',
 }
 const itemColors = {
-  service: '#dce4dc', 'small-printer': '#dce4dc', oven: '#a5adb0', dispenser: '#e6eee9',
+  service: '#dce4dc', 'small-printer': '#dce4dc', oven: '#a5adb0', 'small-fridge': '#dce5e5', dispenser: '#e6eee9',
   'water-storage': '#75a9ca', 'paper-box': '#b98a60', mop: '#927152',
 }
 

@@ -17,6 +17,7 @@ export const additions = {
   'round-table': { name: 'Round table', width: 1.25, depth: 1.25, height: .9 },
   chair: { name: 'Chair', width: .64, depth: .68 },
   oven: { name: 'Oven', width: .85, depth: .68 },
+  'small-fridge': { name: 'Small fridge', width: .64, depth: .66, height: .92 },
   'small-printer': { name: 'Small printer', width: .72, depth: .64 },
   cabinet: { name: 'Storage cabinet', width: 1.48, depth: .66 },
   dispenser: { name: 'Water dispenser', width: .68, depth: .64 },

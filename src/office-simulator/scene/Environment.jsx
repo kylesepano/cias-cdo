@@ -163,10 +163,21 @@ function Appliance({ type, width, depth, color, palette }) {
   </>
 }
 
+function SmallFridge({ width, depth, height, color = '#dce5e5' }) {
+  return <>
+    <Block at={[0, height / 2 + .025, -.035]} size={[width, height - .05, depth - .07]} color={color} />
+    <Block at={[0, height * .52, depth / 2 - .055]} size={[width - .036, height * .88, .035]} color="#748488" />
+    <Block at={[0, height * .52, depth / 2 - .036]} size={[width - .055, height * .86, .035]} color={color} />
+    <Block at={[-width * .32, height * .7, depth / 2 - .01]} size={[.045, .18, .02]} color="#526166" />
+    <Block at={[0, .035, 0]} size={[width - .075, .07, depth - .12]} color="#46565a" />
+  </>
+}
+
 function Decoration({ item, select, palette }) {
   const { id, name, width, depth, type, variant, scale, color, height = 1.7 } = item
   const detail = type === 'oven' ? 'Countertop oven on a stand' :
-    type === 'small-printer' ? 'Compact printer on a stand' : 'Office furnishing'
+    type === 'small-printer' ? 'Compact printer on a stand' :
+      type === 'small-fridge' ? 'Compact refrigerator' : 'Office furnishing'
   return <group {...itemPose(item)} {...objectEvents(select, id, name, detail)}>
     {type === 'plant' && <Plant at={[0, 0, 0]} size={scale} variant={variant} potColor={color} />}
     {type === 'rug' && <Block at={[0, .035, 0]} size={[width, .023, depth]} color={color ?? palette.fabric} shadow={false} />}
@@ -179,6 +190,7 @@ function Decoration({ item, select, palette }) {
     </>}
     {type === 'chair' && <Chair color={color ?? palette.fabric} />}
     {(type === 'oven' || type === 'small-printer') && <Appliance {...{ type, width, depth, color, palette }} />}
+    {type === 'small-fridge' && <SmallFridge {...{ width, depth, height, color }} />}
     {type === 'cabinet' && <>
       <Block at={[0, height / 2 + .04, 0]} size={[width, height - .08, depth]} color={color ?? palette.wood} />
       <Block at={[0, .055, 0]} size={[width - .08, .11, depth - .07]} color={palette.wall} />

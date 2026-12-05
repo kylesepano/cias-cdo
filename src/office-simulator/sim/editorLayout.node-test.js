@@ -55,6 +55,21 @@ test('overlapping furniture and blocked destinations are rejected, and appearanc
   assert.equal(layoutGeometry(appearance.layout), layoutGeometry(initialLayout))
 })
 
+test('a small fridge keeps its position, rotation and finish when the office is reloaded', () => {
+  const fridge = makeAddition('custom-1', 'small-fridge', -1.25, -3.7)
+  const saved = {
+    ...originalDesign,
+    added: [fridge],
+    changes: { [fridge.id]: { x: fridge.x, z: fridge.z, angle: 90, color: '#b6c9d0' } },
+  }
+  const { layout, navigation } = loadOfficeLayout({ getItem: key => key === officeLayoutKey && JSON.stringify(saved) })
+  const item = layout.byId.get(fridge.id)
+  assert.equal(item?.type, 'small-fridge')
+  assert.equal(item.angle, 90)
+  assert.equal(item.color, '#b6c9d0')
+  assert.equal(navigation.isWalkable([fridge.x, fridge.z]), false)
+  assert.ok(layout.workstations.every(desk => navigation.findPath(layout.entry, desk.seat.approach)))
+})
 test('an incompatible saved cubicle position retains the saved theme and fixtures that still fit', () => {
   const cabinet = makeAddition('custom-1', 'cabinet', -1.25, -3.7)
   const design = {
