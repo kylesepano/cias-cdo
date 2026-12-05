@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react'
 import {
   Activity as ActivityIcon, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Box, Clock3, Focus, Layers3, Minus, Moon, Mouse, PanelRight, Pause, Play, Plus, RotateCcw, Sun,
   Lock, PencilRuler, ScanLine, UserRoundPlus, Users, X,
@@ -52,7 +52,7 @@ function IconButton({ title, onClick, children, pressed, className = '', shortcu
     aria-keyshortcuts={shortcut} onClick={onClick} disabled={disabled}>{children}</button>
 }
 
-function App({ data, canEdit, saveShared, approvedLeave, controls }) {
+function App({ data, canEdit, saveShared, approvedLeave, attendance, attendanceReady, initialPreviewTime, controls }) {
   const [darkMode, toggleTheme] = useDisplayTheme()
   const [startingOffice] = useState(() => restoreOffice(data))
   const [staff, setStaff] = useState(startingOffice.staff)
@@ -66,11 +66,18 @@ function App({ data, canEdit, saveShared, approvedLeave, controls }) {
   if (!simulationRef.current) simulationRef.current = new OfficeSimulation(staff, officeState)
   const simulation = simulationRef.current
   const [, refresh] = useReducer(value => value + 1, 0)
-  useEffect(() => {
+  useLayoutEffect(() => {
     simulation.approvedLeave = new Set(approvedLeave)
     refresh()
   }, [simulation, approvedLeave])
+  useLayoutEffect(() => {
+    if (simulation.attendance === attendance) return
+    simulation.attendance = attendance
+    simulation.restart()
+    refresh()
+  }, [simulation, attendance])
   const [running, setRunning] = useState(true)
+  const [previewTime, setPreviewTime] = useState(initialPreviewTime)
   const [speed, setSpeed] = useState(1)
   const [selection, setSelection] = useState(null)
   const [follow, setFollow] = useState(null)
@@ -96,7 +103,7 @@ function App({ data, canEdit, saveShared, approvedLeave, controls }) {
   const editingOffice = Boolean(editor.draft)
   const { workstations } = officeState.layout
   const time = simulation.minute
-  const lunchBreak = isLunch(time)
+  const lunchBreak = !attendance?.holiday && isLunch(time)
   const lightsOff = simulation.lightsOff
   const entranceLocked = simulation.entranceLocked
   const present = simulation.people.filter(person => person.visible).length
@@ -244,8 +251,8 @@ function App({ data, canEdit, saveShared, approvedLeave, controls }) {
       <div className="app-width topbar-inner">
         <div className="office-brand"><span className="office-brand-mark"><Box size={23} strokeWidth={1.65} /></span><strong>Office Simulator</strong></div>
         <div className="header-actions">
-          <span className="live-pill"><i className={running && !editingOffice ? 'pulse-dot' : 'pause-dot'} />
-            {editingOffice ? 'Layout editing' : running ? 'Simulation live' : 'Simulation paused'}</span>
+          <span className="live-pill"><i className={running && attendanceReady && !editingOffice ? 'pulse-dot' : 'pause-dot'} />
+            {editingOffice ? 'Layout editing' : running && attendanceReady ? 'Simulation live' : 'Simulation paused'}</span>
           {canEdit && <button type="button" className="secondary-button edit-office-button" onClick={beginEditor} disabled={editingOffice} aria-label="Edit office"><PencilRuler size={16} /><span>Edit office</span></button>}
           <span className="header-divider" />
           <IconButton title="Dark mode" onClick={toggleTheme} pressed={darkMode}>{darkMode ? <Sun size={19} /> : <Moon size={19} />}</IconButton>
@@ -261,6 +268,17 @@ function App({ data, canEdit, saveShared, approvedLeave, controls }) {
         <h1>Office Simulator</h1>
         <div className="clock-card"><span className="clock-icon"><Clock3 size={21} strokeWidth={1.9} /></span><div><span>{lunchBreak ? 'LUNCH BREAK' : 'OFFICE TIME'} · DAY {simulation.dayNumber}</span><strong>{formatTime(time)}</strong></div></div>
       </div>
+      {attendance && !editingOffice && <form className="office-preview" onSubmit={event => {
+        event.preventDefault()
+        const [hours, minutes] = previewTime.split(':').map(Number)
+        if (!Number.isInteger(hours) || !Number.isInteger(minutes)) return
+        simulation.seek(hours * 60 + minutes)
+        setRunning(false)
+        refresh()
+      }}>
+        <label>Preview time <input type="time" required value={previewTime} onChange={event => setPreviewTime(event.target.value)} /></label>
+        <button type="submit" className="secondary-button">Go to time</button>
+      </form>}
 
       <div className={'dashboard ' + (!sidebar ? 'dashboard-wide' : '')}>
         <section className="scene-card" aria-label="Interactive 3D office">
@@ -272,7 +290,7 @@ function App({ data, canEdit, saveShared, approvedLeave, controls }) {
             <OfficeScene {...{ simulation, speed, refresh, names, indicators, selection, selectPerson, follow, command,
               picker, startDrag, dropDesks }}
               layout={editor.layout} editing={editingOffice} activeItem={editor.activeItem} lightsOff={lightsOff} entranceLocked={entranceLocked} darkMode={darkMode}
-              selectObject={editingOffice ? editor.pickObject : selectObject} people={staff} running={running && !editingOffice} />
+              selectObject={editingOffice ? editor.pickObject : selectObject} people={staff} running={running && attendanceReady && !editingOffice} />
             <div className="scene-caption"><span><Layers3 size={15} /> {editingOffice ? 'Layout preview' : 'Floor plan'}</span><span className="caption-divider" /><span>{lightsOff ? 'Lights off' : 'Isometric'}</span></div>
             {entranceLocked && <div className="entrance-status"><Lock size={13} aria-hidden="true" /> Entrance locked</div>}
             {editor.placing && <div className="placement-hint" role="status">Click the floor to place {editor.activeItem?.name}.</div>}

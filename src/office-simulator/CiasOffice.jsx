@@ -1,13 +1,18 @@
-import { useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { can, db, now, rpc, unwrap, useDirectory } from '../data'
+import { can, day, db, now, rpc, unwrap, useDirectory } from '../data'
+import { useEvents, useExceptions } from '../calendar-data'
+import { expandEvents } from '../recurrence'
 import { Busy, Button, ErrorText } from '../ui/controls'
 import Simulator from './App.jsx'
 import { linkExactMatches, readOfficeExport, starterOffice } from './data/ciasOffice.js'
+import { day as simulationDay } from './data/employees.js'
+import Overtime from './ui/Overtime.jsx'
 import './styles.css'
 
 const officeKey = ['office-simulator']
 const leaveKey = ['office-simulator-leave']
+const overtimeKey = ['office_overtime']
 const readShared = () => unwrap(db.from('office_simulator').select('version,data').eq('id', 1).maybeSingle())
 
 function EmployeeLinks({ staff, directory, busy, save }) {
@@ -23,7 +28,7 @@ function EmployeeLinks({ staff, directory, busy, save }) {
   return <details className="office-links">
     <summary>Employee links ({unlinked} to review)</summary>
     <div className="office-links-panel">
-      <p>Link each avatar to its CIAS employee record to use approved leave. The avatar and workstation stay as saved.</p>
+      <p>Link each avatar to its CIAS employee record for approved leave and overtime. The avatar and workstation stay as saved.</p>
       <div className="office-links-grid">
         {staff.map(person => <label key={person.id}>{person.name} · {person.desk}
           <select value={draft[person.id] || ''} onChange={event => setDraft({ ...draft, [person.id]: event.target.value })}>
@@ -54,7 +59,15 @@ export default function CiasOffice({ user }) {
   })
   const directory = useDirectory()
   const [selectedDate, setSelectedDate] = useState('')
-  const officeDate = selectedDate || now().toISODate()
+  const [today, setToday] = useState(() => now().toISODate())
+  useEffect(() => {
+    const timer = setInterval(() => setToday(now().toISODate()), 30_000)
+    return () => clearInterval(timer)
+  }, [])
+  const officeDate = selectedDate || today
+  const start = day(officeDate).startOf('day')
+  const from = start.toUTC().toISO()
+  const to = start.plus({ days: 1 }).toUTC().toISO()
   const [instance, setInstance] = useState(0)
   // A running simulator owns its snapshot until an explicit reload. A background
   // refetch must never advance the version of an already open editor.
@@ -70,6 +83,24 @@ export default function CiasOffice({ user }) {
     queryFn: () => rpc('office_simulator_leave', { office_date: officeDate }),
     enabled: Boolean(shared), refetchInterval: 60_000,
   })
+  const holidays = useEvents(from, to, true)
+  const exceptions = useExceptions(60_000)
+  const holidayNames = useMemo(() => expandEvents(holidays.data ?? [], exceptions.data ?? [], from, to)
+    .map(item => item.title), [holidays.data, exceptions.data, from, to])
+  const holiday = holidayNames.length > 0
+  const overtime = useQuery({
+    queryKey: [...overtimeKey, officeDate],
+    queryFn: () => unwrap(db.from('office_overtime').select('employee_id,start_minute,end_minute')
+      .eq('work_date', officeDate).order('employee_id')),
+    enabled: Boolean(shared), refetchInterval: 60_000,
+  })
+  const attendance = useMemo(() => ({
+    date: officeDate, holiday,
+    overtime: new Map((overtime.data ?? []).filter(row => holiday || row.end_minute > simulationDay.workEnd)
+      .map(row => [row.employee_id, holiday ? row : { ...row, start_minute: simulationDay.workEnd }])),
+  }), [officeDate, holiday, overtime.data])
+  const attendanceError = leave.error || holidays.error || exceptions.error || overtime.error
+  const attendanceReady = Boolean(leave.data && holidays.data && exceptions.data && overtime.data && !attendanceError)
 
   async function save(data, replace = false) {
     if (inFlight.current) throw new Error('An office save is already in progress.')
@@ -147,8 +178,13 @@ export default function CiasOffice({ user }) {
 
   const controls = <div className="office-controls">
     {shared ? <>
-      <label className="office-date">Approved leave on <input type="date" value={officeDate}
+      <label className="office-date">Attendance date <input type="date" value={officeDate}
         onChange={event => setSelectedDate(event.target.value)} /></label>
+      {attendanceReady && holiday && <span className="office-holiday">Holiday · {holidayNames.join(', ')}</span>}
+      {!attendanceReady && !attendanceError && <span role="status">Loading attendance…</span>}
+      {attendanceReady && directory.data && <Overtime key={officeDate + holiday} date={officeDate} holiday={holiday}
+        records={overtime.data} people={directory.data.filter(record => shared.data.staff.some(person => person.employeeId === record.id))}
+        canManage={canManage} refresh={() => cache.invalidateQueries({ queryKey: [...overtimeKey, officeDate] })} />}
       {canManage && directory.data && <EmployeeLinks staff={shared.data.staff} directory={directory.data}
         busy={busy || conflict} save={staff => void save({ ...shared.data, staff }, true).catch(setIssue)} />}
     </> : <section className="office-setup" aria-label="Shared office setup">
@@ -161,7 +197,7 @@ export default function CiasOffice({ user }) {
       </div>}
     </section>}
     {canManage && directory.error && <ErrorText issue={directory.error} />}
-    {leave.error && <ErrorText issue={new Error('Approved leave is unavailable for this date.')} />}
+    {shared && attendanceError && <ErrorText issue={new Error('Attendance data is unavailable for this date.')} />}
     {!conflict && shared && <Button variant="ghost" onClick={() => void reload()} disabled={busy}>Reload shared office</Button>}
   </div>
 
@@ -172,6 +208,7 @@ export default function CiasOffice({ user }) {
       <Button onClick={() => void reload()} disabled={busy}>Reload shared office</Button>
     </div>}
     <Simulator key={instance} data={shared?.data ?? starterOffice} canEdit={canManage && Boolean(shared)}
-      saveShared={save} approvedLeave={leave.data} controls={controls} />
+      saveShared={save} approvedLeave={leave.data} attendance={shared && attendanceReady ? attendance : null}
+      attendanceReady={!shared || attendanceReady} initialPreviewTime={now().toFormat('HH:mm')} controls={controls} />
   </div>
 }

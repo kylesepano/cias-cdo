@@ -39,9 +39,9 @@ function eventTime(item:Occurrence,date:string) {
 
 export function CalendarBoard({items,onRangeChange,onSelect,colorFor,initialView,filters,children}:{
   items:Occurrence[]
-  onRangeChange:(range:CalendarRange)=>void
-  onSelect:(item:Occurrence)=>void
-  colorFor:(item:Occurrence)=>string|undefined
+  onRangeChange?:(range:CalendarRange)=>void
+  onSelect?:(item:Occurrence)=>void
+  colorFor?:(item:Occurrence)=>string|undefined
   initialView?:string
   filters?:ReactNode
   children?:ReactNode
@@ -58,7 +58,7 @@ export function CalendarBoard({items,onRangeChange,onSelect,colorFor,initialView
   const today=now().toISODate()!
   const selectedDate=month.picked ?? (today.startsWith(month.start.slice(0,7)) ? today : month.start)
   const agendaItems=compactMonth ? eventsOnDate(visibleItems,selectedDate) : []
-  const color=(item:Occurrence)=>colorFor(item) || '#087d74'
+  const color=(item:Occurrence)=>colorFor?.(item) || '#087d74'
 
   useEffect(()=>{
     if (!week) return
@@ -114,7 +114,7 @@ export function CalendarBoard({items,onRangeChange,onSelect,colorFor,initialView
         </span>
       } : undefined}
       datesSet={range => {
-        onRangeChange([range.start.toISOString(),range.end.toISOString()])
+        onRangeChange?.([range.start.toISOString(),range.end.toISOString()])
         setHeading(range.view.title)
         setView(range.view.type)
         if (range.view.type==='dayGridMonth') {
@@ -127,14 +127,14 @@ export function CalendarBoard({items,onRangeChange,onSelect,colorFor,initialView
         color:color(item)}))}
       eventClick={info => {
         const item = visibleItems.find(occurrence => occurrence.id===info.event.id)
-        if (item) onSelect(item)
+        if (item) onSelect?.(item)
       }}
     />
     {compactMonth && <section className="calendar-day-agenda" aria-label="Selected day agenda">
       <h3 aria-live="polite">{day(selectedDate).toFormat('EEEE, MMMM d')}</h3>
       {agendaItems.length ? <ul>
         {agendaItems.map(item=><li key={item.id}>
-          <button type="button" className="calendar-agenda-event" onClick={()=>onSelect(item)}>
+          <button type="button" className="calendar-agenda-event" onClick={()=>onSelect?.(item)}>
             <span aria-hidden="true" style={{backgroundColor:color(item)}}/>
             <span><strong>{item.title}</strong><small>{eventTime(item,selectedDate)}</small></span>
           </button>

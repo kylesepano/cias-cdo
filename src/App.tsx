@@ -30,7 +30,7 @@ const identity=z.object({username:z.string().trim().toLowerCase().regex(/^[a-z0-
   password:z.string().min(1,'Enter your password.').max(128)})
 const nav = [
   {title:'WORKSPACE',items:[
-    {href:'/',label:'Office Simulator',icon:Box},{href:'/calendar',label:'Calendar',icon:CalendarDays},
+    {href:'/',label:'Calendar',icon:CalendarDays},{href:'/office-simulator',label:'Office Simulator',icon:Box},
     {href:'/dashboard',label:'Dashboard',icon:LayoutDashboard},
     {href:'/tasks',label:'My Tasks',icon:ClipboardList},{href:'/engagements',label:'Audit Engagements',icon:FolderOpen},
   ]},
@@ -75,7 +75,8 @@ export default function App() {
     <Button variant="ghost" className="auth-back" onClick={()=>void db.auth.signOut({scope:'local'})}>Back to sign-in</Button>
   </AuthLayout>
   return <Shell user={user}><Suspense fallback={<Busy/>}><Routes>
-    <Route index element={<OfficeSimulator user={user}/>}/><Route path="/calendar" element={<Calendar user={user}/>}/>
+    <Route index element={<Calendar user={user}/>}/><Route path="/calendar" element={<Navigate to="/" replace/>}/>
+    <Route path="/office-simulator" element={<OfficeSimulator user={user}/>}/>
     <Route path="/dashboard" element={<Dashboard user={user}/>}/>
     <Route path="/tasks" element={<Tasks user={user}/>}/><Route path="/engagements" element={<Engagements user={user}/>}/>
     <Route path="/engagements/:id" element={<Workspace user={user}/>}/><Route path="/messages" element={<Messages user={user}/>}/>
@@ -204,7 +205,7 @@ function Shell({user,children}:{user:Profile;children:ReactNode}) {
           </div>
         </div>
       </header>
-      <main id="workspace-content" className={path==='/' ? 'content office-content' : 'content'}>{children}</main>
+      <main id="workspace-content" className={path==='/office-simulator' ? 'content office-content' : 'content'}>{children}</main>
     </div>
   </div>
 }

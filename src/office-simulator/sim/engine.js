@@ -18,10 +18,12 @@ export const activities = {
   onBreak: { label: statuses.onBreak, tone: 'amber', icon: 'coffee' },
   field: { label: statuses.field, tone: 'blue', icon: 'field' },
   onLeave: { label: 'On leave', tone: 'pink', icon: 'leave' },
+  holiday: { label: 'Holiday', tone: 'slate', icon: 'holiday' },
+  overtime: { label: 'Working overtime', tone: 'violet', icon: 'overtime' },
   lunch: { label: 'Lunch break', tone: 'amber', icon: 'lunch' },
 }
 
-const outside = { field: 'left for office matters', onLeave: 'is on leave' }
+const outside = { field: 'left for office matters', onLeave: 'is on leave', holiday: 'is off for the holiday' }
 const taskVerbs = {
   coffee: 'is drinking coffee at their desk', water: 'is getting water from the dispenser',
   oven: 'is preparing lunch at the oven', print: 'is using the printer', chat: 'is catching up with a colleague',
@@ -38,6 +40,7 @@ export class OfficeSimulation {
   constructor(staff, { seed = 430, layout = baseLayout, navigation = defaultNavigation } = {}) {
     this.staff = staff
     this.approvedLeave = new Set()
+    this.attendance = null
     this.seed = seed
     this.layout = layout
     this.navigation = navigation
@@ -61,8 +64,16 @@ export class OfficeSimulation {
     this.people = this.staff.map((person, index) => this.createPerson(person, index))
   }
 
+  seek(minute) {
+    this.restart()
+    for (let remaining = minute / day.minutesPerSecond; remaining > 0; remaining -= .1) {
+      this.step(Math.min(.1, remaining))
+    }
+  }
+
   get lightsOff() {
-    return isLunch(this.minute) || (isNight(this.minute) && this.entranceLocked)
+    return this.attendance?.holiday ? this.entranceLocked :
+      isLunch(this.minute) || (isNight(this.minute) && this.entranceLocked)
   }
 
   get entranceLocked() {
@@ -73,14 +84,17 @@ export class OfficeSimulation {
     const { employeeId, onLeave, status } = this.staff[person.index]
     if (employeeId ? this.approvedLeave.has(employeeId) : onLeave) return 'onLeave'
     if (status === 'field') return 'field'
-    if (isLunch(this.minute)) return 'lunch'
+    if (this.attendance?.holiday && !person.overtime) return 'holiday'
+    if (!this.attendance?.holiday && isLunch(this.minute)) return 'lunch'
     return status ?? 'automatic'
   }
 
   displayActivity(person) {
     const duty = this.duty(person)
-    if (duty === 'onLeave' || duty === 'field') return duty
+    if (Object.hasOwn(outside, duty)) return duty
     if (duty === 'lunch') return person.visible ? 'lunch' : 'away'
+    if (person.visible && person.overtime && this.minute >= person.overtime.start_minute &&
+        this.minute < person.overtime.end_minute) return 'overtime'
     if (person.phase === 'finished' || this.minute >= person.departure.at ||
       (!person.visible && !person.done.has(person.schedule.find(event => event.kind === 'arrive')?.id))) return person.activity
     if (duty === 'working') return 'typing'
@@ -89,13 +103,15 @@ export class OfficeSimulation {
   }
 
   createPerson(person, index, joinedAt) {
-    const schedule = createSchedule(index, this.seed + (this.dayNumber - 1) * 7919, joinedAt, this.layout)
+    const overtime = this.attendance?.overtime.get(person.employeeId)
+    const shift = this.attendance && { holiday: this.attendance.holiday, overtime }
+    const schedule = createSchedule(index, this.seed + (this.dayNumber - 1) * 7919, joinedAt, this.layout, shift)
     const departure = schedule.find(event => event.kind === 'leave')
     const { entry } = this.layout
     return {
       id: person.id, index, x: entry[0], z: entry[1], angle: 0, phase: 'away',
       activity: 'away', target: null, seated: null, seatMix: 0, visible: false,
-      schedule, departure, done: new Set(), skipped: new Set(), stride: 0, progress: 0, lunchSince: null,
+      schedule, departure, overtime, done: new Set(), skipped: new Set(), stride: 0, progress: 0, lunchSince: null,
     }
   }
 

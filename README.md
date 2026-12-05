@@ -51,19 +51,21 @@ In **Administration → Add account**, enter the staff member’s first and last
 
 ## Office workflows
 
-- **Home page.** Staff land on Office Simulator after signing in at `/`. Calendar (`/calendar`), Messages (`/messages`), and My Tasks (`/tasks`) are separate pages. Signed-out visitors see the three starter calendar schedules beside the staff sign-in. On either calendar, clear **Show recurring events** to display only one-time events.
+- **Home page.** Calendar is at `/` and existing `/calendar` links lead there. Office Simulator (`/office-simulator`), Messages (`/messages`), and My Tasks (`/tasks`) have their own pages. The signed-out calendar opens beside staff sign-in. Signed-in staff can clear **Show recurring events** to display only one-time events.
 - **Calendar.** Month, week, day and list views share the same bounded recurrence expansion. Office managers can import CSV using the in-app template and review duplicates before submitting. Short months skip dates that do not exist. February 29 birthdays appear in leap years. Editing or cancelling an individual date preserves the rest of the series. Changing a series start or recurrence pattern clears its prior exceptions, responses, and reminders. Reminder delivery uses the `cias-calendar-reminders` PostgreSQL cron job.
 - **Leave.** Reviewers can approve or decline requests. An approved request adds an all-day block covering the inclusive start and end dates. The request reason remains visible to the requester and authorized reviewers.
 - **Tasks and engagements.** Authorized users create engagements, choose members, and assign standalone or engagement tasks. Subtasks support up to eight levels, including the root. An assignee supplies the work completion date when submitting. An independent reviewer approves or returns the work, and CIAS records the approval date separately. Approved tasks appear in the accomplishment period that covers their work completion date. An engagement member must also be the task creator, assignee, or reviewer to see a particular task.
 - **Communications.** Direct messages and private groups use persisted message history, cursor pagination, read states and Realtime. Group owners manage their groups. Announcements support acknowledgements and persisted in-app notifications.
 - **Directory and reports.** Staff can opt in to sharing only the month and day of their birthday. In **Reports**, choose a reporting period, edit and save your own accomplishment draft, and download Annex A (monthly summary) or Annex B (dated activities) as a Word file. New drafts start with approved tasks you can see. Office CSV reports still require report permissions.
-- **Prototype boundaries.** Attachments and document uploads are disabled. The private bucket denies client-side object access. The calendar supports editing one occurrence or the entire series. A split-series operation is outside the current prototype. The starter database contains the ten categories and three recurring office schedules. The integration tests load and remove a dummy Audit of HR workspace and sample tasks. Actual prior calendar records can be imported after the office supplies an approved CSV.
+- **Prototype boundaries.** Attachments and document uploads are disabled. The private bucket denies client-side object access. The calendar supports editing one occurrence or the entire series. A split-series operation is outside the current prototype. The starter database contains the ten calendar categories, and the integration tests create and remove their own fixtures. Actual prior calendar records can be imported after the office supplies an approved CSV.
 
 ## Set up the shared Office Simulator
 
 1. Open `export-office.html` on the **same origin and browser profile** as the existing standalone simulator. Use the same scheme, hostname, and port. The export page is included in the standalone project's `public` folder and production build. Click **Download office export**.
-2. Sign in to CIAS as a Superadmin or a user with calendar management access. On the Office Simulator home page, choose the downloaded JSON under **Office export**, then click **Import**. Import is available while the shared office is empty. The source browser data stays in place. Use **Use supplied layout** if you want to start from the bundled layout and example roster.
-3. Open **Employee links** to review avatars that still need a CIAS employee. Import links unique exact full-name matches automatically. For the rest, select the correct CIAS employee and save. Each link uses the CIAS employee's stable ID and keeps the avatar's appearance and workstation. A linked avatar follows the approved leave for the date shown above the scene, which defaults to today in Philippine time. The animation keeps its own repeating 24-hour clock.
+2. Sign in to CIAS as a Superadmin or a user with calendar management access. Open **Office Simulator**, choose the downloaded JSON under **Office export**, then click **Import**. Import is available while the shared office is empty. The source browser data stays in place. Use **Use supplied layout** to start from the bundled floor plan with an empty roster.
+3. Open **Employee links** to review avatars that still need a CIAS employee. Import links unique exact full-name matches automatically. For the rest, select the correct CIAS employee and save. Each link uses the CIAS employee's stable ID and keeps the avatar's appearance and workstation.
+
+**Attendance date** defaults to today in Philippine time. The simulator uses approved leave, office-wide events in the Calendar's **Holiday** category, and overtime scheduled for linked employees. A calendar manager can assign one overtime shift per employee per date under **Overtime**. Regular-day overtime extends the 5:00 PM workday until the recorded end time. On a holiday, only assigned employees can appear during the recorded overtime hours. Approved leave takes precedence. Use **Preview time** to jump to a specific time and inspect the expected attendance, then resume the repeating 24-hour animation if needed.
 
 Signed-in active staff can view the shared floor plan. Staff with calendar management access can edit it. Shared saves use a version check. If someone saves first, the other editor can reload the current shared office.
 
@@ -98,9 +100,17 @@ The operator can run `node tests/local-roster.mjs` with `CIAS_ROSTER_FILE` and `
 
 ### Vercel
 
-Apply `202611190009_office_simulator.sql` and any earlier pending migrations to the existing CIAS Supabase project with `supabase db push --remote` after linking the CLI to that project. The simulator uses CIAS Auth and the existing frontend Supabase connection. [Supabase migration workflow](https://supabase.com/docs/guides/local-development/database-migrations)
+Link the CLI to the existing CIAS Supabase project and apply pending migrations through `202611190011_remove_sample_calendar.sql`. The simulator uses CIAS Auth and the existing frontend Supabase connection. [Supabase migration workflow](https://supabase.com/docs/guides/local-development/database-migrations)
 
-In Vercel, select Vite, set the build command to `npm run build`, and use `dist` as the output directory. Set `VITE_SUPABASE_URL` and either `VITE_SUPABASE_PUBLISHABLE_KEY` or `VITE_SUPABASE_ANON_KEY` to the existing CIAS project. The included `vercel.json` enables direct links to workspace pages. Deploy, then verify sign-in and open `/calendar`, `/messages`, and `/tasks` directly in a new tab. [Vite on Vercel](https://vercel.com/docs/frameworks/frontend/vite)
+```powershell
+npx supabase@latest login
+npx supabase@latest link --project-ref YOUR_PROJECT_REF
+npx supabase@latest db push --remote
+```
+
+For a fresh hosted deployment, provision the private staff roster using the instructions above. For an existing hosted project, the Superadmin can add **Kim Lao** in **Administration → Add account** with the designation **Assistant CIAS Head**, the **Employee** system role, and `task:create`, `task:review`, `engagement:create`, `leave:approve`, and `reports:view`. With Cherrybelle Lao already using `lao`, the next available surname username is `lao2`.
+
+In Vercel, select Vite, set the build command to `npm run build`, and use `dist` as the output directory. Set `VITE_SUPABASE_URL` and either `VITE_SUPABASE_PUBLISHABLE_KEY` or `VITE_SUPABASE_ANON_KEY` to the existing CIAS project. The included `vercel.json` enables direct links to workspace pages. Deploy, then verify sign-in and open `/office-simulator`, `/messages`, and `/tasks` directly in a new tab. [Vite on Vercel](https://vercel.com/docs/frameworks/frontend/vite)
 
 ## Operations before an office pilot
 

@@ -335,3 +335,37 @@ test('midnight starts a new schedule at 5x without resetting saved employee sett
   assert.ok(sim.lightsOff)
   assert.deepEqual(sim.routeFailures, [])
 })
+
+test('CIAS holiday attendance admits only scheduled staff and approved leave takes precedence', () => {
+  const staff = employees.slice(0, 3).map(person => ({ ...person, employeeId: person.id }))
+  const [working, onLeave] = staff
+  const sim = new OfficeSimulation(staff)
+  const shift = { start_minute: 10 * 60, end_minute: 13 * 60 }
+  sim.approvedLeave = new Set([onLeave.employeeId])
+  sim.attendance = { holiday: true, overtime: new Map([[working.employeeId, shift], [onLeave.employeeId, shift]]) }
+
+  sim.seek(9 * 60)
+  assert.equal(sim.entranceLocked, true)
+  assert.deepEqual(sim.people.map(person => sim.displayActivity(person)), ['away', 'onLeave', 'holiday'])
+  sim.seek(12 * 60 + 30)
+  assert.deepEqual(sim.people.map(person => sim.displayActivity(person)), ['overtime', 'onLeave', 'holiday'])
+  assert.equal(sim.entranceLocked, false)
+  assert.equal(sim.lightsOff, false)
+  sim.seek(13 * 60 + 30)
+  assert.equal(sim.entranceLocked, true)
+  assert.equal(sim.lightsOff, true)
+})
+
+test('CIAS regular days use the recorded overtime end and remove simulated overtime for everyone else', () => {
+  const staff = employees.slice(0, 2).map(person => ({ ...person, employeeId: person.id }))
+  const sim = new OfficeSimulation(staff)
+  sim.attendance = { holiday: false, overtime: new Map([
+    [staff[0].employeeId, { start_minute: day.workEnd, end_minute: 19 * 60 }],
+  ]) }
+  sim.seek(18 * 60)
+  assert.equal(sim.people[1].departure.at, day.workEnd)
+  assert.equal(sim.people[1].visible, false)
+  assert.equal(sim.displayActivity(sim.people[0]), 'overtime')
+  sim.seek(19 * 60 + 30)
+  assert.equal(sim.entranceLocked, true)
+})

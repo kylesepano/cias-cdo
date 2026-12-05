@@ -1,10 +1,10 @@
-import { Archive, BriefcaseBusiness, CalendarOff, Coffee, Droplet, Footprints, Laptop, MessageCircle, Printer, Utensils } from 'lucide-react'
+import { Archive, BriefcaseBusiness, CalendarOff, Clock3, Coffee, Droplet, Footprints, Laptop, MessageCircle, Printer, Sun, Utensils } from 'lucide-react'
 import { activities, formatTime } from '../sim/engine.js'
 import { avatars } from '../data/avatars.js'
 
 const icons = {
   away: Archive, coffee: Coffee, walk: Footprints, work: Laptop, chat: MessageCircle, print: Printer,
-  field: BriefcaseBusiness, leave: CalendarOff, lunch: Utensils, water: Droplet,
+  field: BriefcaseBusiness, leave: CalendarOff, lunch: Utensils, water: Droplet, holiday: Sun, overtime: Clock3,
 }
 
 export function Activity({ activity, withLabel = true }) {

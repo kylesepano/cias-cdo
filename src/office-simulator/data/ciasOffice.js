@@ -4,7 +4,7 @@ import { originalDesign } from './officeDesign.js'
 import { cleanStatusNote } from './roster.js'
 import { prepareLayout } from '../sim/editorLayout.js'
 
-export const starterOffice = { design: originalDesign, defaultDesign: originalDesign, staff: employees }
+export const starterOffice = { design: originalDesign, defaultDesign: originalDesign, staff: [] }
 export const exportFormat = 'cias-office-browser-v1'
 
 export function restoreOffice(data) {

@@ -15,7 +15,6 @@ assert.ok(password,'Set CIAS_QA_PASSWORD for the local accounts.')
 assert.equal(new URL(base).hostname,'127.0.0.1','QA requires the local CIAS app.')
 assert.match(run,/^QA-[A-Za-z0-9-]{1,12}$/)
 const roster=JSON.parse((await readFile(process.env.CIAS_ROSTER_FILE || 'scripts/roster.local','utf8')).replace(/^\uFEFF/,''))
-assert.equal(roster.length,11)
 const people=new Map(roster.map(person=>[person.username,person]))
 const today=DateTime.now().setZone('Asia/Manila').startOf('day')
 const periods=[today.minus({months:2}),today.minus({months:1})].map(month=>({
@@ -30,7 +29,7 @@ const units=[
   {area:'Procurement',reviewer:'lao',staff:['roa','lasacar','lee']},
   {area:'Asset Inventory',reviewer:'barcelona',staff:['dampog','bagongon','yare']},
   {area:'Records Management',reviewer:'lao',staff:['barcelona','dacalos','mira']},
-  {area:'Travel Compliance',reviewer:'dacalos',staff:['lao','sellote']},
+  {area:'Travel Compliance',reviewer:'dacalos',staff:['lao','sellote',...roster.filter(person=>person.username==='lao2').map(person=>person.username)]},
 ]
 const audits=periods.flatMap((period,p)=>units.map((unit,index)=>({
   ...unit,period,title:run+' '+period.id+' '+unit.area,code:run+'-'+(p+1)+(index+1),
@@ -171,7 +170,6 @@ async function selectMonth(p,period) {
   for(let index=0;index<period.offset;index++) await button(p,'Previous period').click()
   await heading(p,period.label).waitFor()
   await button(p,'List').click()
-  await exactText(p,'Wellness Break').first().waitFor()
 }
 async function addEvent(p,item) {
   const title=run+' '+item.period.id+' '+item.label

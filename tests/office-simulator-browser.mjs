@@ -14,6 +14,7 @@ const password = 'OfficeQA' + token
 const date = '2030-04-02'
 const people = []
 const errors = []
+const holidays = []
 let browser
 
 async function read(result) {
@@ -41,6 +42,10 @@ async function open(person, viewport) {
   await page.getByRole('textbox', { name: 'Username' }).fill(person.username)
   await page.getByLabel('Password', { exact: true }).fill(password)
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  const openNavigation = page.getByRole('button', { name: 'Open navigation' })
+  await page.getByRole('button', { name: 'Account menu' }).waitFor()
+  if (await openNavigation.isVisible()) await openNavigation.click()
+  await page.getByRole('link', { name: 'Office Simulator', exact: true }).click()
   await page.getByRole('heading', { name: 'Office Simulator', exact: true }).waitFor()
   return page
 }
@@ -57,6 +62,11 @@ try {
     { requester_id: employee.id, starts_on: date, ends_on: '2030-04-03', reason: 'QA approved', status: 'approved' },
     { requester_id: editor.id, starts_on: date, ends_on: date, reason: 'QA pending', status: 'pending' },
   ]))
+  holidays.push(await read(service.from('calendar_events').insert({
+    title: 'QA Holiday ' + token, category_id: 'holiday', starts_at: '2029-04-02T00:00:00+08:00',
+    ends_at: '2029-04-03T00:00:00+08:00', rrule: 'FREQ=YEARLY;BYMONTH=4;BYMONTHDAY=2',
+    all_day: true, owner_id: editor.id, visibility: 'office',
+  }).select('id,title').single()))
   const [avatar] = employees
   const imported = { ...avatar, name: 'Imported Avatar ' + token, color: '#36699c', desk: 'w9' }
   const exportData = {
@@ -118,10 +128,30 @@ try {
   const edited = await readOffice()
   assert.equal(edited.data.design.theme, 'slate')
   assert.equal(edited.version, newerVersion + 1)
+
+  await desktop.getByLabel('Attendance date').fill(date)
+  await desktop.getByText('Holiday · ' + holidays[0].title, { exact: true }).waitFor()
+  await desktop.getByText('Overtime (0)', { exact: true }).click()
+  await desktop.getByLabel('Overtime employee').selectOption(editor.id)
+  await desktop.getByLabel('Overtime starts').fill('10:00')
+  await desktop.getByLabel('Overtime ends').fill('12:00')
+  await desktop.getByRole('button', { name: 'Save overtime' }).click()
+  await desktop.getByText('Overtime (1)', { exact: true }).waitFor()
+  assert.deepEqual(await read(staffClient.from('office_overtime').select('employee_id,start_minute,end_minute').eq('work_date', date)), [
+    { employee_id: editor.id, start_minute: 600, end_minute: 720 },
+  ])
+  assert.ok((await staffClient.from('office_overtime').insert({
+    work_date: date, employee_id: employee.id, start_minute: 600, end_minute: 720,
+  })).error)
   await desktop.close()
 
   const mobile = await open(employee, { width: 390, height: 844 })
-  await mobile.getByLabel('Approved leave on').fill(date)
+  await mobile.getByLabel('Attendance date').fill(date)
+  await mobile.getByText('Holiday · ' + holidays[0].title, { exact: true }).waitFor()
+  await mobile.getByLabel('Preview time').fill('11:00')
+  await mobile.getByRole('button', { name: 'Go to time' }).click()
+  await mobile.getByText('1 in office', { exact: true }).waitFor()
+  await mobile.locator('.team-row').filter({ hasText: 'QA Office Editor ' + token }).getByTitle('Working overtime').waitFor()
   await mobile.getByRole('button', { name: new RegExp(imported.name) }).click()
   await mobile.getByText('On leave', { exact: true }).first().waitFor()
   assert.equal(await mobile.getByRole('button', { name: 'Edit office' }).count(), 0)
@@ -133,19 +163,22 @@ try {
   assert.equal(await mobile.locator('.office-simulator .dashboard').evaluate(
     element => getComputedStyle(element).gridTemplateColumns.split(' ').length), 1)
   const navigation = mobile.getByRole('button', { name: 'Open navigation' })
-  for (const [label, route] of [['Calendar', '/calendar'], ['Messages', '/messages'], ['My Tasks', '/tasks'], ['Office Simulator', '/']]) {
+  for (const [label, route] of [['Calendar', '/'], ['Messages', '/messages'], ['My Tasks', '/tasks'], ['Office Simulator', '/office-simulator']]) {
     await navigation.click()
     await mobile.getByRole('dialog').getByRole('link', { name: label, exact: true }).click()
     await mobile.waitForURL(url => url.pathname === route)
   }
   await mobile.getByRole('heading', { name: 'Office Simulator', exact: true }).waitFor()
   assert.deepEqual(errors, [])
-  console.log('Verified simulator import, CIAS employee links, approved leave, edit permissions, stale saves and mobile navigation.')
+  console.log('Verified simulator import, approved leave, recurring holidays, overtime assignment, stale saves and mobile navigation.')
 } finally {
   await browser?.close()
   const office = await read(service.from('office_simulator').select('version,data').maybeSingle())
   if (office?.data.staff.some(person => person.name === 'Imported Avatar ' + token)) {
     await read(service.from('office_simulator').delete().eq('id', 1).eq('version', office.version))
+  }
+  for (const { id } of holidays) {
+    await read(service.from('calendar_events').delete().eq('id', id))
   }
   for (const { id } of people) {
     await read(service.from('leave_requests').delete().eq('requester_id', id))

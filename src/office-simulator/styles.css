@@ -33,9 +33,16 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .office-date, .office-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .office-setup, .office-links[open] { flex-basis: 100%; min-width: 0; }
 .office-setup p, .office-links-panel p { margin: 0 0 8px; }
+.office-holiday { color: var(--green); font-weight: 650; overflow-wrap: anywhere; }
+.office-overtime-list { margin-bottom: 8px; }
+.office-overtime-list li { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.office-links-panel form.office-actions { align-items: end; margin-bottom: 8px; }
 .office-actions label { max-width: 100%; }
 .office-actions input { display: block; max-width: 100%; }
 .office-controls input[type="date"] { width: auto; }
+.office-preview, .office-preview label { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.office-preview { margin-bottom: 12px; font-size: 13px; }
+.office-preview input[type="time"] { width: auto; padding: 4px 6px; border: 1px solid var(--line); background: var(--paper); color: inherit; }
 .office-links summary { cursor: pointer; color: var(--green); font-weight: 650; }
 .office-links-panel { margin-top: 8px; padding: 12px; background: var(--paper); border: 1px solid var(--line); border-radius: 8px; }
 .office-links-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 10px; margin-bottom: 10px; }

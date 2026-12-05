@@ -7,13 +7,25 @@ function randomFor(seed) {
   }
 }
 
-export function createSchedule(index, seed, joinedAt, { waterSpots, ovenSpots }) {
+export function createSchedule(index, seed, joinedAt, { waterSpots, ovenSpots }, shift) {
+  if (shift?.holiday) {
+    const { overtime } = shift
+    if (!overtime) return [{ id: 0, kind: 'leave', at: day.end, title: 'Office closed' }]
+    const arrival = Math.max(overtime.start_minute, joinedAt ?? day.start)
+    return [
+      { id: 0, kind: 'arrive', at: arrival, title: 'Arrive for overtime' },
+      { id: 1, kind: 'work', at: arrival, title: 'Start overtime' },
+      { id: 2, kind: 'leave', at: overtime.end_minute, title: 'Leave the office' },
+    ]
+  }
   const random = randomFor(seed + index * 113)
   const vary = amount => (random() * 2 - 1) * amount
   const timing = (block, ordinal = index) => block.at + ordinal * block.stagger + vary(block.variance)
   const normalArrival = routines.arrivalHours[index % routines.arrivalHours.length] * 60 + 8 + vary(8)
   const extraMinutes = routines.departureMinutes[index % routines.departureMinutes.length]
-  const departure = day.workEnd + extraMinutes + (extraMinutes ? vary(6) : Math.max(0, vary(5)))
+  const departure = shift
+    ? Math.max(day.workEnd, shift.overtime?.end_minute ?? day.workEnd)
+    : day.workEnd + extraMinutes + (extraMinutes ? vary(6) : Math.max(0, vary(5)))
   const arrival = Math.max(normalArrival, isLunch(joinedAt) ? day.lunchEnd : joinedAt ?? day.start)
   const schedule = [
     { kind: 'arrive', at: arrival, title: 'Arrive at the office' },

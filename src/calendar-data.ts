@@ -16,14 +16,20 @@ export async function pages<T>(fetchPage:(start:number,end:number) => PromiseLik
   }
 }
 
-export const useEvents = (start:string,end:string) => useQuery({
-  queryKey:['calendar_events',start,end],
-  queryFn:() => pages<EventRow>((a,b) => db.from('calendar_events').select('*')
-    .or('rrule.not.is.null,and(starts_at.lt.'+end+',or(starts_at.gte.'+start+',ends_at.gt.'+start+'))').order('id').range(a,b)),
+export const useEvents = (start:string,end:string,officeHolidays = false) => useQuery({
+  queryKey:['calendar_events',start,end,officeHolidays],
+  queryFn:() => pages<EventRow>((a,b) => {
+    const query = db.from('calendar_events').select('*')
+      .or('rrule.not.is.null,and(starts_at.lt.'+end+',or(starts_at.gte.'+start+',ends_at.gt.'+start+'))')
+    if (officeHolidays) query.eq('category_id','holiday').eq('visibility','office')
+    return query.order('id').range(a,b)
+  }),
+  refetchInterval:officeHolidays ? 60_000 : false,
 })
 
-export const useExceptions = () => useQuery({
+export const useExceptions = (refreshInterval: number | false = false) => useQuery({
   queryKey:['event_exceptions'],
+  refetchInterval:refreshInterval,
   queryFn:() => pages<ExceptionRow>((a,b) => db.from('event_exceptions').select('*').order('event_id').order('occurrence_at').range(a,b)),
 })
 
