@@ -1,12 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
 import { ArrowLeft, CalendarDays, ChevronRight, ClipboardList, FolderOpen, GitBranch, LayoutGrid, List, Plus, Search, UsersRound } from 'lucide-react'
 import { useState } from 'react'
-import { Link,useParams,useSearchParams } from 'react-router-dom'
+import { Link,Navigate,useParams,useSearchParams } from 'react-router-dom'
 import { can,db,now,pretty,rpc,statusNames,unwrap,useAction,useDirectory,useRows,values,type Engagement,type Person,type Profile,type Task } from '../data'
 import { Avatar,Busy,Button,Card,Dialog,Empty,ErrorText,Field,PageTitle,StaffPicker,Status } from '../ui/controls'
 
 const statuses=['todo','in_progress','submitted','needs_revision','completed']
-const workKeys=['tasks','task_activity','task_assignees','task_comments','audit_engagements','notifications','accomplishment-source','reports']
+const workKeys=['tasks','task_activity','task_assignees','task_comments','audit_engagements','project-activities','audit_engagement_members','notifications','accomplishment-source','reports']
 const useWorkspaces=()=>useQuery({queryKey:['audit_engagements'],queryFn:()=>unwrap<Engagement[]>(db.from('audit_engagements').select('*').order('title'))})
 const useMembers=(id?:string)=>useQuery({queryKey:['audit_engagement_members',id],enabled:!!id,
   queryFn:()=>unwrap<{user_id:string}[]>(db.from('audit_engagement_members').select('user_id').eq('engagement_id',id!))})
@@ -21,6 +21,7 @@ export function Tasks({user}:{user:Profile}) {
     task.title.toLowerCase().includes(search.toLowerCase()))
   const open = (id:string) => setParams({task:id})
   return <><PageTitle title="My tasks" description="Manage assignments, submit work, and track reviews.">
+    <Button asChild><Link to="/projects"><FolderOpen size={17}/> Projects</Link></Button>
     {can(user,'task:create') && <Button variant="primary" onClick={()=>setAdd(true)}><Plus size={17}/> New task</Button>}
   </PageTitle>
   <div className="work-filters">
@@ -54,7 +55,7 @@ function TaskRow({task,open,depth=0}:{task:Task;open:(id:string)=>void;depth?:nu
 export function Engagements({user}:{user:Profile}) {
   const list=useWorkspaces(), people=useDirectory()
   const [add,setAdd]=useState(false), [search,setSearch]=useState('')
-  const filtered=(list.data || []).filter(item=>(item.title+' '+item.code+' '+item.audited_office).toLowerCase().includes(search.toLowerCase()))
+  const filtered=(list.data || []).filter(item=>item.kind!=='project' && (item.title+' '+item.code+' '+item.audited_office).toLowerCase().includes(search.toLowerCase()))
   return <><PageTitle title="Audit engagements" description="Workspaces shared with assigned audit team members.">
     {can(user,'engagement:create') && <Button variant="primary" onClick={()=>setAdd(true)}><Plus size={17}/> New engagement</Button>}
   </PageTitle><div className="work-filters"><label className="search"><Search size={16}/><input aria-label="Search engagements" placeholder="Search engagements" value={search} onChange={e=>setSearch(e.target.value)}/></label></div>
@@ -75,6 +76,7 @@ export function Workspace({user}:{user:Profile}) {
   const [adding,setAdding]=useState(false), [memberEdit,setMemberEdit]=useState(false), [active,setActive]=useState('')
   const row=details.data
   if (details.isPending) return <Busy/>
+  if (row?.kind==='project') return <Navigate to={'/projects/'+row.id} replace/>
   if (!row) return <><PageTitle title="Engagement unavailable"><Button asChild><Link to="/engagements"><ArrowLeft size={16}/> All engagements</Link></Button></PageTitle>
     <Card><ErrorText issue={details.error}/><Empty title="This workspace is unavailable"/></Card></>
   const work=tasks.data || []
@@ -126,32 +128,43 @@ function EngagementEditor({personList,close}:{personList:Person[];close:()=>void
     <ErrorText issue={add.error}/><div className="dialog-actions wide"><Button variant="primary" type="submit" disabled={add.isPending}>Create engagement</Button></div>
   </form></Dialog>
 }
-function TaskEditor({user,defaultEngagement,close}:{user:Profile;defaultEngagement?:string;close:()=>void}) {
-  const [engagement,setEngagement]=useState(defaultEngagement || '')
+export function TaskEditor({user,defaultEngagement,project,close}:{user:Profile;defaultEngagement?:string;project?:Engagement;close:()=>void}) {
+  const [engagement,setEngagement]=useState(project?.id || defaultEngagement || '')
   const [assignees,setAssignees]=useState<string[]>([])
+  const [reviewer,setReviewer]=useState(can(user,'task:review') ? user.id : '')
   const people=useDirectory(), workspaces=useWorkspaces(), members=useMembers(engagement)
   const parents=useRows<Task>('tasks')
-  const peopleInSpace=(people.data || []).filter(person=>!engagement || members.data?.some(member=>member.user_id===person.id))
-  const create=useAction((input:Record<string,string>)=>rpc('create_task',{data:{...input,engagement_id:engagement || null,parent_id:input.parent_id || null,
+  const selectedProject=project || workspaces.data?.find(row=>row.id===engagement && row.kind==='project')
+  const projectManager=selectedProject?.kind==='project' && [selectedProject.creator_id,selectedProject.lead_id].includes(user.id)
+  const reviewers=useQuery({queryKey:['project-reviewers',engagement],enabled:!!selectedProject,
+    queryFn:()=>rpc<{id:string}[]>('project_reviewers',{project_id:engagement})})
+  const peopleInSpace=(people.data || []).filter(person=>!engagement || projectManager || members.data?.some(member=>member.user_id===person.id))
+  const eligibleReviewers=selectedProject
+    ? peopleInSpace.filter(person=>reviewers.data?.some(row=>row.id===person.id))
+    : peopleInSpace
+  const create=useAction((input:Record<string,string>)=>rpc(selectedProject?.kind==='project' ? 'create_project_activity' : 'create_task',{data:{...input,engagement_id:engagement || null,parent_id:input.parent_id || null,
     starts_on:input.starts_on || null,due_on:input.due_on || null},assignees}),workKeys,close)
-  return <Dialog title="New task" close={close}><form className="form-grid" onSubmit={e=>{e.preventDefault();create.mutate(values(e.currentTarget))}}>
-    <Field label="Task title" wide><input name="title" maxLength={160} required/></Field>
-    <Field label="Engagement"><select value={engagement} onChange={e=>{setEngagement(e.target.value);setAssignees([])}}>
+  return <Dialog title={project ? 'New activity' : 'New task'} close={close}><form className="form-grid" onSubmit={e=>{e.preventDefault();create.mutate(values(e.currentTarget))}}>
+    <Field label={project ? 'Activity title' : 'Task title'} wide><input name="title" maxLength={160} required/></Field>
+    {!project && <><Field label="Engagement"><select value={engagement} onChange={e=>{setEngagement(e.target.value);setAssignees([])}}>
       <option value="">Standalone task</option>{workspaces.data?.map(item=><option key={item.id} value={item.id}>{item.title}</option>)}</select></Field>
     <Field label="Parent task"><select name="parent_id" key={engagement} defaultValue=""><option value="">None</option>
-      {parents.data?.filter(item=>item.engagement_id===(engagement || null)).map(item=><option key={item.id} value={item.id}>{item.title}</option>)}</select></Field>
+      {parents.data?.filter(item=>item.engagement_id===(engagement || null)).map(item=><option key={item.id} value={item.id}>{item.title}</option>)}</select></Field></>}
     <Field label="Start date"><input name="starts_on" type="date"/></Field><Field label="Due date"><input name="due_on" type="date"/></Field>
     <Field label="Priority"><select name="priority" defaultValue="normal">{['low','normal','high','urgent'].map(item=><option key={item}>{item}</option>)}</select></Field>
-    <Field label="Independent reviewer"><select name="reviewer_id" key={engagement} required defaultValue={can(user,'task:review') ? user.id : ''}>
-      <option value="" disabled>Choose a reviewer</option>{peopleInSpace.map(person=><option key={person.id} value={person.id}>{person.full_name}</option>)}</select></Field>
+    <Field label="Independent reviewer"><select name="reviewer_id" required
+      value={!assignees.includes(reviewer) && eligibleReviewers.some(person=>person.id===reviewer) ? reviewer : ''}
+      onChange={event=>setReviewer(event.target.value)}>
+      <option value="" disabled>Choose a reviewer</option>{eligibleReviewers.map(person=><option key={person.id} disabled={assignees.includes(person.id)} value={person.id}>{person.full_name}</option>)}</select></Field>
     <Field label="Description" wide><textarea name="description" rows={3}/></Field>
-    <StaffPicker label="Assignees" people={peopleInSpace} selected={assignees} setSelected={setAssignees}/>
-    <ErrorText issue={create.error || people.error || workspaces.error || members.error || parents.error}/>
-    <div className="dialog-actions wide"><Button type="submit" variant="primary" disabled={create.isPending || !assignees.length}>Assign task</Button></div>
+    <StaffPicker label={project ? 'Assign employees' : 'Assignees'} people={peopleInSpace} selected={assignees} setSelected={setAssignees}/>
+    {project && <p className="muted wide">{assignees.length} selected. {projectManager && selectedProject?.kind==='project' ? 'Assigned employees and reviewers join the project team.' : 'Choose one or more project members.'}</p>}
+    <ErrorText issue={create.error || people.error || workspaces.error || members.error || parents.error || reviewers.error}/>
+    <div className="dialog-actions wide"><Button type="submit" variant="primary" disabled={create.isPending || !assignees.length}>{project ? 'Assign activity' : 'Assign task'}</Button></div>
   </form></Dialog>
 }
 type Activity={id:number;task_id:string;actor_id:string;status:string;note:string|null;created_at:string}
-function TaskDetails({user,id,close}:{user:Profile;id:string;close:()=>void}) {
+export function TaskDetails({user,id,close}:{user:Profile;id:string;close:()=>void}) {
   const query=useQuery({queryKey:['tasks','detail',id],queryFn:()=>unwrap<Task|null>(db.from('tasks').select('*').eq('id',id).maybeSingle())})
   const people=useDirectory(), names=(person?:string|null)=>people.data?.find(row=>row.id===person)?.full_name || 'Former employee'
   const children=useQuery({queryKey:['tasks','children',id],queryFn:()=>unwrap<Task[]>(db.from('tasks').select('*').eq('parent_id',id).order('created_at'))})

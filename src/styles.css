@@ -279,6 +279,45 @@ a.record-row:hover,button.record-row:hover { background: #f2f8f6; }
 .kanban-column h2 { font-weight: 700; padding: 5px; font-size: .86rem; display: flex; justify-content: space-between; }
 .kanban-column .task-row { border: 1px solid var(--line); border-radius: 8px; margin-top: 7px; padding: 8px !important; background: white; flex-wrap: wrap; }
 .kanban-column .task-row div { flex-basis: 65%; }
+.projects-grid { display: grid; grid-template-columns: repeat(auto-fill,minmax(min(100%, 260px),1fr)); gap: 15px; }
+.project-card, .project-activity-card { display: flex; flex-direction: column; min-width: 0; gap: 11px; }
+.project-card { border-top: 3px solid #78bbb0; transition: box-shadow .15s, border-color .15s; }
+.project-card:hover { border-color: #4ba697; box-shadow: 0 8px 20px #133b3814; }
+.project-card h2, .project-activity-card h2 { margin: 0; font-size: 1.12rem; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
+.project-card-summary { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; color: var(--muted); font-size: .87rem; }
+.project-card-top, .project-progress > div:first-child { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.project-progress { display: grid; gap: 7px; color: var(--muted); font-size: .81rem; }
+.project-card > .project-progress { margin-top: auto; }
+.project-progress strong { color: var(--teal-dark); }
+.project-progress-track, .project-timeline-track { display: flex; overflow: hidden; border-radius: 8px; background: #e8efef; height: 8px; }
+.project-progress-track span, .project-timeline-track span { background: #bac9cc; }
+:is(.project-progress-track,.project-timeline-track) .completed { background: #218e7d; }
+:is(.project-progress-track,.project-timeline-track) .submitted { background: #6e79b5; }
+:is(.project-progress-track,.project-timeline-track) .in_progress { background: #5594b9; }
+:is(.project-progress-track,.project-timeline-track) .needs_revision { background: #b9813d; }
+.project-card-footer { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--line); padding-top: 10px; font-size: .82rem; }
+.project-card-footer > span:not(.avatar) { flex: 1; }
+.project-card-footer > svg, .project-activity-card h2 svg { color: var(--teal); flex: none; }
+.project-overview { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%, 255px),1fr)); gap: 18px 30px; align-items: center; }
+.project-overview > div { display: grid; gap: 12px; min-width: 0; }
+.project-overview-meta, .project-stage-totals, .project-assignees { display: flex; flex-wrap: wrap; gap: 8px 13px; font-size: .81rem; color: var(--muted); }
+.project-view-controls { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin: 16px 0; }
+.project-view-controls > select { width: min(100%, 170px); }
+.project-activity-card h2 button { display: flex; align-items: baseline; justify-content: space-between; width: 100%; gap: 9px; text-align: left; }
+.project-activity-card h2 button:hover { color: var(--teal-dark); }
+.project-assignees { margin-top: auto; border-top: 1px solid var(--line); padding-top: 10px; }
+.project-assignees > span { display: inline-flex; align-items: center; gap: 5px; overflow-wrap: anywhere; }
+.project-assignees .avatar { width: 24px; height: 24px; font-size: .61rem; }
+.project-timeline { overflow-x: auto; }
+.project-timeline-row { display: grid; grid-template-columns: minmax(135px, 1fr) minmax(310px, 2fr); min-width: 480px; gap: 14px; align-items: center; border-bottom: 1px solid var(--line); padding: 10px 0; }
+.project-timeline-header { color: var(--muted); font-size: .77rem; font-weight: 650; }
+.project-timeline-header > div { position: relative; height: 18px; }
+.project-timeline-header > div > span { position: absolute; white-space: nowrap; }
+.project-timeline-row small { display: block; margin-top: 2px; color: var(--muted); }
+.project-timeline-track { height: 14px; position: relative; }
+.project-timeline-track > span { position: absolute; inset-block: 0; min-width: 3px; border-radius: 8px; }
+.project-timeline-track .planned { background: #446b73; }
+.project-timeline + p { margin-top: 10px; }
 .people-grid,.engagement-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 13px; }
 .person { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; }
 .person > div { flex: 1; min-width: 100px; }

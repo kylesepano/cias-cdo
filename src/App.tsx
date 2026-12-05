@@ -15,6 +15,8 @@ const Calendar=lazy(()=>import('./pages/Calendar'))
 const SignedOutCalendar=lazy(()=>import('./pages/SignedOutCalendar'))
 const Messages=lazy(()=>import('./pages/Messages'))
 const Tasks=lazy(()=>import('./pages/Work').then(module=>({default:module.Tasks})))
+const Projects=lazy(()=>import('./pages/Projects').then(module=>({default:module.Projects})))
+const ProjectDetails=lazy(()=>import('./pages/Projects').then(module=>({default:module.ProjectDetails})))
 const Engagements=lazy(()=>import('./pages/Work').then(module=>({default:module.Engagements})))
 const Workspace=lazy(()=>import('./pages/Work').then(module=>({default:module.Workspace})))
 const Announcements=lazy(()=>import('./pages/Operations').then(module=>({default:module.Announcements})))
@@ -32,7 +34,8 @@ const nav = [
   {title:'WORKSPACE',items:[
     {href:'/dashboard',label:'Dashboard',icon:LayoutDashboard},{href:'/',label:'Calendar',icon:CalendarDays},
     {href:'/office-simulator',label:'Office Simulator',icon:Box},
-    {href:'/tasks',label:'My Tasks',icon:ClipboardList},{href:'/engagements',label:'Audit Engagements',icon:FolderOpen},
+    {href:'/projects',label:'Projects',icon:FolderOpen},{href:'/tasks',label:'My Tasks',icon:ClipboardList},
+    {href:'/engagements',label:'Audit Engagements',icon:FolderOpen},
   ]},
   {title:'OFFICE',items:[
     {href:'/messages',label:'Messages',icon:MessageSquare},{href:'/announcements',label:'Announcements',icon:Megaphone},
@@ -79,6 +82,7 @@ export default function App() {
     <Route path="/office-simulator" element={<OfficeSimulator user={user}/>}/>
     <Route path="/dashboard" element={<Dashboard user={user}/>}/>
     <Route path="/tasks" element={<Tasks user={user}/>}/><Route path="/engagements" element={<Engagements user={user}/>}/>
+    <Route path="/projects" element={<Projects user={user}/>}/><Route path="/projects/:id" element={<ProjectDetails user={user}/>}/>
     <Route path="/engagements/:id" element={<Workspace user={user}/>}/><Route path="/messages" element={<Messages user={user}/>}/>
     <Route path="/announcements" element={<Announcements user={user}/>}/><Route path="/leave" element={<Leave user={user}/>}/>
     <Route path="/employees" element={<Employees user={user}/>}/><Route path="/notifications" element={<Notifications/>}/>
@@ -171,7 +175,7 @@ function Shell({user,children}:{user:Profile;children:ReactNode}) {
       .subscribe()
     return ()=>{void db.removeChannel(channel)}
   },[cache,user.id])
-  const section=path.startsWith('/engagements/') ? 'Audit Engagements' : pageNames[path] || 'Workspace'
+  const section=path.startsWith('/engagements/') ? 'Audit Engagements' : path.startsWith('/projects/') ? 'Projects' : pageNames[path] || 'Workspace'
   const links=(close?:()=>void)=><>
     <Link className="sidebar-brand" to="/" onClick={close}><Brand/></Link>
     <nav aria-label="Workspace navigation">{nav.map(group=>{

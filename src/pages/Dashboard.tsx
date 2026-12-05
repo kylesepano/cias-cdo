@@ -15,7 +15,9 @@ export default function Dashboard({user}:{user:Profile}) {
   const to = month.endOf('month').endOf('week').plus({milliseconds:1}).toUTC().toISO()!
   const events=useEvents(from,to), exceptions=useExceptions(), categories=useCategories(), people=useDirectory()
   const tasks=useRows<Task>('tasks'), notices=useRows<Notice>('announcements','created_at',4)
-  const engagements=useRows<Engagement>('audit_engagements','created_at',5), activity=useRows<Alert>('notifications','created_at',4)
+  const engagements=useQuery({queryKey:['audit_engagements','dashboard'],queryFn:()=>unwrap<Engagement[]>(
+    db.from('audit_engagements').select('*').eq('kind','audit').order('created_at',{ascending:false}).limit(5))})
+  const activity=useRows<Alert>('notifications','created_at',4)
   const assigned=useQuery({queryKey:['task_assignees','mine',user.id],queryFn:()=>unwrap<{task_id:string}[]>(db.from('task_assignees').select('task_id').eq('user_id',user.id))})
   const unread=useQuery({queryKey:['conversation_unread'],queryFn:()=>rpc<{unread:number}[]>('conversation_unread'),refetchInterval:15000})
   const work=(tasks.data || []).filter(task=>assigned.data?.some(row=>row.task_id===task.id))

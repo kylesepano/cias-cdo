@@ -51,6 +51,8 @@ In **Administration → Add account**, enter the staff member’s first and last
 
 ## Office workflows
 
+- **Projects.** Open a project card to see its activity status and timeline. An activity can be assigned to several employees and has a shared status and an independent reviewer. Project leads and creators can assign active staff directly, which adds them to the project team. Team members see activity summaries. Access to activity details follows the existing creator, reviewer, and assignee rules. Audit engagements still restrict activity summaries to staff who can see those tasks.
+
 - **Home page.** Calendar is at `/` and existing `/calendar` links lead there. Office Simulator (`/office-simulator`), Messages (`/messages`), and My Tasks (`/tasks`) have their own pages. The signed-out calendar opens beside staff sign-in. Signed-in staff can clear **Show recurring events** to display only one-time events.
 - **Calendar.** Month, week, day and list views share the same bounded recurrence expansion. Office managers can import CSV using the in-app template and review duplicates before submitting. Short months skip dates that do not exist. February 29 birthdays appear in leap years. Editing or cancelling an individual date preserves the rest of the series. Changing a series start or recurrence pattern clears its prior exceptions, responses, and reminders. Reminder delivery uses the `cias-calendar-reminders` PostgreSQL cron job.
 - **Leave.** Reviewers can approve or decline requests. An approved request adds an all-day block covering the inclusive start and end dates. The request reason remains visible to the requester and authorized reviewers.

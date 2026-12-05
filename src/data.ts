@@ -32,6 +32,7 @@ export interface Task {
   submitted_by: string | null; reviewed_by: string | null; work_completed_on: string | null; created_at: string
 }
 export interface Engagement {
+  kind: 'audit' | 'project'
   id: string; title: string; audited_office: string; code: string; lead_id: string; creator_id: string
   planned_start: string | null; planned_end: string | null; description: string; created_at: string
 }

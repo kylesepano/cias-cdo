@@ -64,6 +64,33 @@ test('Supabase Auth, direct API RLS, and persisted CIAS workflows',async t=>{
       Object.assign(member,await login(member.username.toUpperCase(),newPassword))
       assert.equal((await ok(rows(member.api,'event_categories'))).length,10)
     })
+    await t.test('projects show activity progress to their team and assign activities to multiple employees', async () => {
+      const second = await provision('projectworker')
+      const observer = await provision('projectwatcher')
+      const project = await rpc(head.api, 'create_project', {
+        data: { title: 'QA remediation project', planned_start: '2026-10-01', planned_end: '2026-10-31' },
+        members: [observer.id],
+      })
+      const data = { title: 'Test sample controls', engagement_id: project, reviewer_id: head.id, starts_on: '2026-10-05', due_on: '2026-10-09' }
+      assert.ok((await outsider.api.rpc('create_project_activity', { data, assignees: [outsider.id] })).error)
+      const activity = await rpc(head.api, 'create_project_activity', { data, assignees: [member.id, second.id] })
+      const reviewers = await rpc(head.api, 'project_reviewers', { project_id: project })
+      assert.ok(reviewers.some(row => row.id === head.id))
+      assert.ok(!reviewers.some(row => row.id === member.id))
+      for (const assignee of [member, second]) {
+        const [visible] = await rpc(assignee.api, 'project_activities', { project_id: project })
+        assert.equal(visible.id, activity)
+        assert.equal(visible.can_open, true)
+        assert.deepEqual(new Set(visible.assignees), new Set([member.id, second.id]))
+      }
+      const [shared] = await rpc(observer.api, 'project_activities', { project_id: project })
+      assert.equal(shared.can_open, false)
+      assert.deepEqual(await ok(rows(observer.api, 'tasks').eq('id', activity)), [])
+      assert.deepEqual(await rpc(outsider.api, 'project_activities', { project_id: project }), [])
+      await rpc(second.api, 'transition_task', { target: activity, next_status: 'in_progress' })
+      const [updated] = await rpc(observer.api, 'project_activities', { project_id: project })
+      assert.equal(updated.status, 'in_progress')
+    })
     let leave,engagement,task,event,chat,group
     await t.test('employees cannot publish office events, and calendar exceptions and RSVP persist',async()=>{
       const input={title:'QA '+prefix,category_id:'activity',starts_at:'2026-11-27T16:00:00+08:00',visibility:'office',all_day:false,rrule:'FREQ=WEEKLY;BYDAY=FR'}
