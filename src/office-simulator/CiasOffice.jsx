@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { Link, useSearchParams } from 'react-router-dom'
 import { can, day, db, now, rpc, unwrap, useDirectory } from '../data'
 import { useEvents, useExceptions } from '../calendar-data'
 import { expandEvents } from '../recurrence'
@@ -52,6 +53,9 @@ function EmployeeLinks({ staff, directory, busy, save }) {
 
 export default function CiasOffice({ user }) {
   const cache = useQueryClient()
+  const [parameters] = useSearchParams()
+  const employeeParameter = parameters.get('employee')
+  const linkedEmployee = employeeParameter === 'me' ? user.id : employeeParameter
   const canManage = can(user, 'calendar:manage')
   const office = useQuery({
     queryKey: officeKey, queryFn: readShared,
@@ -178,6 +182,10 @@ export default function CiasOffice({ user }) {
 
   const controls = <div className="office-controls">
     {shared ? <>
+      {shared.data.staff.some(person => person.employeeId === user.id) && linkedEmployee !== user.id &&
+        <Button asChild size="small"><Link to="?employee=me">My avatar</Link></Button>}
+      {linkedEmployee && !shared.data.staff.some(person => person.employeeId === linkedEmployee) &&
+        <span role="status">This employee has no linked avatar.</span>}
       <label className="office-date">Attendance date <input type="date" value={officeDate}
         onChange={event => setSelectedDate(event.target.value)} /></label>
       {attendanceReady && holiday && <span className="office-holiday">Holiday · {holidayNames.join(', ')}</span>}
@@ -209,6 +217,7 @@ export default function CiasOffice({ user }) {
     </div>}
     <Simulator key={instance} data={shared?.data ?? starterOffice} canEdit={canManage && Boolean(shared)}
       saveShared={save} approvedLeave={leave.data} attendance={shared && attendanceReady ? attendance : null}
-      attendanceReady={!shared || attendanceReady} initialPreviewTime={now().toFormat('HH:mm')} controls={controls} />
+      attendanceReady={!shared || attendanceReady} initialPreviewTime={now().toFormat('HH:mm')}
+      linkedEmployee={linkedEmployee} controls={controls} />
   </div>
 }

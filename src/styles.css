@@ -282,7 +282,7 @@ a.record-row:hover,button.record-row:hover { background: #f2f8f6; }
 .people-grid,.engagement-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 13px; }
 .person { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; }
 .person > div { flex: 1; min-width: 100px; }
-.person > a { margin-left: auto; }
+.person > .person-actions { flex: 0 1 auto; min-width: 0; margin-left: auto; }
 .engagement-card > .badge { float: right; }
 .engagement-card h2 { margin-top: 11px; overflow-wrap: anywhere; }
 .engagement-card h2 a:hover { text-decoration: underline; }

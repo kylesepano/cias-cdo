@@ -52,7 +52,7 @@ function IconButton({ title, onClick, children, pressed, className = '', shortcu
     aria-keyshortcuts={shortcut} onClick={onClick} disabled={disabled}>{children}</button>
 }
 
-function App({ data, canEdit, saveShared, approvedLeave, attendance, attendanceReady, initialPreviewTime, controls }) {
+function App({ data, canEdit, saveShared, approvedLeave, attendance, attendanceReady, initialPreviewTime, linkedEmployee, controls }) {
   const [darkMode, toggleTheme] = useDisplayTheme()
   const [startingOffice] = useState(() => restoreOffice(data))
   const [staff, setStaff] = useState(startingOffice.staff)
@@ -134,6 +134,10 @@ function App({ data, canEdit, saveShared, approvedLeave, attendance, attendanceR
     setTab('team')
     setFollow(previous => previous === id ? previous : null)
   }, [])
+  const linkedAvatar = staff.find(person => person.employeeId === linkedEmployee)?.id
+  useEffect(() => {
+    if (linkedAvatar) selectPerson(linkedAvatar)
+  }, [linkedAvatar, selectPerson])
   const selectObject = useCallback(object => {
     setSelection({ kind: 'object', ...object })
     setFollow(null)

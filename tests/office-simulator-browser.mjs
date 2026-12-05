@@ -169,6 +169,11 @@ try {
     await mobile.waitForURL(url => url.pathname === route)
   }
   await mobile.getByRole('heading', { name: 'Office Simulator', exact: true }).waitFor()
+  await mobile.getByRole('link', { name: 'My avatar' }).click()
+  await mobile.waitForURL(url => url.searchParams.get('employee') === 'me')
+  await mobile.getByRole('heading', { name: imported.name }).waitFor()
+  await mobile.goto(new URL('/office-simulator?employee='+editor.id,mobile.url()).href)
+  await mobile.getByRole('heading', { name: 'QA Office Editor ' + token }).waitFor()
   assert.deepEqual(errors, [])
   console.log('Verified simulator import, approved leave, recurring holidays, overtime assignment, stale saves and mobile navigation.')
 } finally {

@@ -74,7 +74,11 @@ export function Employees({user}:{user:Profile}) {
   </PageTitle><ErrorText issue={staff.error}/>{staff.isPending ? <Busy/> : people.length ? <div className="people-grid">{people.map(person=><Card key={person.id} className="person">
     <Avatar name={person.full_name} large/><div><h2>{person.full_name}</h2><p>{person.designation}</p></div>
     {can(user,'directory:edit') && <Button size="icon" variant="ghost" aria-label={'Edit '+person.full_name} onClick={()=>{save.reset();setEditing(person)}}><Pencil size={15}/></Button>}
-    {person.id!==user.id && <Link className="text-link" to={'/messages?person='+person.id}>Message</Link>}
+    <div className="actions person-actions">
+      {person.id!==user.id && <Link className="text-link" to={'/messages?person='+person.id}>Message</Link>}
+      <Link className="text-link" to={'/office-simulator?employee='+person.id}
+        aria-label={'View '+person.full_name+' in Office Simulator'}>View avatar</Link>
+    </div>
   </Card>)}</div> : <Card><Empty title="No employees found"/></Card>}
   {editing && <Dialog title="Edit directory name" close={()=>setEditing(null)}><form className="form-grid" onSubmit={e=>{e.preventDefault();save.mutate(values(e.currentTarget).full_name)}}>
     <Field label="Full name" wide><input name="full_name" required maxLength={120} defaultValue={editing.full_name}/></Field><ErrorText issue={save.error}/>
