@@ -2,6 +2,7 @@ import { day, isLunch, isNight, statuses } from '../data/employees.js'
 import { baseLayout } from '../data/officeDesign.js'
 import { defaultNavigation } from './navigation.js'
 import { createSchedule } from './schedule.js'
+import { advanceMeeting, completeMeetingAction, updateMeeting } from './meeting.js'
 
 export const activities = {
   away: { label: 'Off-site', tone: 'slate', icon: 'away' },
@@ -15,6 +16,8 @@ export const activities = {
   oven: { label: 'Preparing lunch', tone: 'amber', icon: 'lunch' },
   print: { label: 'Printing', tone: 'blue', icon: 'print' },
   chat: { label: 'Chatting', tone: 'pink', icon: 'chat' },
+  meeting: { label: 'In a meeting', tone: 'violet', icon: 'meeting' },
+  carryChair: { label: 'Carrying a chair', tone: 'blue', icon: 'chair' },
   onBreak: { label: statuses.onBreak, tone: 'amber', icon: 'coffee' },
   field: { label: statuses.field, tone: 'blue', icon: 'field' },
   onLeave: { label: 'On leave', tone: 'pink', icon: 'leave' },
@@ -60,6 +63,7 @@ export class OfficeSimulation {
 
   startDay() {
     this.minute = day.start
+    this.meeting = null
     this.reservations.clear()
     this.people = this.staff.map((person, index) => this.createPerson(person, index))
   }
@@ -72,6 +76,7 @@ export class OfficeSimulation {
   }
 
   get lightsOff() {
+    if (this.meeting) return false
     return this.attendance?.holiday ? this.entranceLocked :
       isLunch(this.minute) || (isNight(this.minute) && this.entranceLocked)
   }
@@ -90,6 +95,7 @@ export class OfficeSimulation {
   }
 
   displayActivity(person) {
+    if (this.meeting?.participants.has(person.id)) return person.carryingChair ? 'carryChair' : 'meeting'
     const duty = this.duty(person)
     if (Object.hasOwn(outside, duty)) return duty
     if (duty === 'lunch') return person.visible ? 'lunch' : 'away'
@@ -158,6 +164,7 @@ export class OfficeSimulation {
     this.minute += dt * day.minutesPerSecond
     this.elapsed += dt
     for (const person of this.people) this.advance(person, dt)
+    updateMeeting(this)
   }
 
   workstation(person) {
@@ -177,10 +184,10 @@ export class OfficeSimulation {
       kind === 'water' ? this.layout.waterSpots : kind === 'oven' ? this.layout.ovenSpots : null
     const spot = kind === 'chat' ? this.layout.chatSpots[event.slot] : kind === 'onBreak' ? this.layout.breakSpots[event.slot] : null
     const distance = ({ position }) => Math.hypot(position[0] - origin[0], position[1] - origin[1])
-    const destination = stations ? stations.filter(({ stationId }) =>
+    const destination = event?.destination ?? (stations ? stations.filter(({ stationId }) =>
       !this.reservations.has(stationId) || this.reservations.get(stationId) === person.id)
       .sort((a, b) => distance(a) - distance(b))[0] :
-      desk ? { ...desk.seat, deskId: desk.id } : spot ?? { position: this.layout.entry }
+      desk ? { ...desk.seat, deskId: desk.id } : spot ?? { position: this.layout.entry })
     if (!destination) return false
     if (desk && person.seated?.deskId === desk.id) {
       person.target = { ...destination, event }
@@ -275,6 +282,10 @@ export class OfficeSimulation {
 
   beginActivity(person) {
     const event = person.target.event
+    if (event?.kind === 'meeting') {
+      completeMeetingAction(this, person, event)
+      return
+    }
     if (!event) {
       this.transition(person, 'work', 'typing')
       const work = person.schedule.find(item => item.kind === 'work')
@@ -307,7 +318,8 @@ export class OfficeSimulation {
 
   advance(person, dt) {
     if (person.phase === 'finished') return
-    const duty = this.duty(person)
+    const inMeeting = this.meeting?.participants.has(person.id)
+    const duty = inMeeting ? 'meeting' : this.duty(person)
     if (duty === 'lunch') {
       if (person.visible && person.lunchSince === null) {
         person.lunchSince = this.minute
@@ -349,12 +361,12 @@ export class OfficeSimulation {
       }
       return
     }
-    if (this.applyDuty(person, duty)) return
-    if (person.target?.event?.kind === 'oven' && this.minute >= day.lunchEnd) {
+    if (inMeeting ? advanceMeeting(this, person) : this.applyDuty(person, duty)) return
+    if (!inMeeting && person.target?.event?.kind === 'oven' && this.minute >= day.lunchEnd) {
       if (!person.done.has(person.target.event.id)) person.skipped.add(person.target.event.id)
       if (this.assign(person, null)) return
     }
-    if (person.target?.deskId && person.target.deskId !== this.staff[person.index].desk &&
+    if (!inMeeting && person.target?.deskId && person.target.deskId !== this.staff[person.index].desk &&
         ['work', 'walk', 'orient', 'task'].includes(person.phase) && this.assign(person, person.target.event)) return
     if (person.phase === 'walk') {
       const [x, z] = person.route[person.waypoint]
@@ -388,7 +400,7 @@ export class OfficeSimulation {
       }
       return
     }
-    if (person.phase === 'task' && this.minute < person.until) return
+    if (inMeeting || (person.phase === 'task' && this.minute < person.until)) return
     if (person.phase === 'task') this.releaseStation(person)
 
     const eligible = person.schedule.filter(event => event.at <= this.minute && !person.done.has(event.id) &&

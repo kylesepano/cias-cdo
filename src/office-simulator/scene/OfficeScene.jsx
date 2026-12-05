@@ -7,6 +7,7 @@ import { Character } from './Character.jsx'
 import { Environment } from './Environment.jsx'
 import { CharacterLabels, LabelProjector } from './CharacterLabels.jsx'
 import { DeskInteraction, DropTargets } from './DeskInteraction.jsx'
+import { Chair } from './Furniture.jsx'
 
 const eye = new Vector3(26, 26, 26)
 const center = new Vector3(0, 0, -.55)
@@ -98,6 +99,9 @@ export function OfficeScene({ simulation, people, running, speed, refresh, names
   const nodes = useRef({})
   const dropNodes = useRef({})
   const environment = useRef(null)
+  const meetingChairs = simulation.meeting?.chairs ?? []
+  const borrowed = meetingChairs.filter(chair => chair.borrowed && chair.location !== 'stack')
+  const stackedChairs = Math.min(6, simulation.layout.workstations.length - borrowed.length)
   return <>
     <Canvas orthographic camera={cameraConfig} shadows={{ type: 2 }} dpr={[1, 1.5]}
       gl={{ antialias: true, powerPreference: 'high-performance' }}
@@ -113,7 +117,9 @@ export function OfficeScene({ simulation, people, running, speed, refresh, names
         <planeGeometry args={[300, 300]} />
         <shadowMaterial opacity={.18} />
       </mesh>
-      <group ref={environment}><StaticEnvironment select={selectObject} {...{ layout, activeItem, entranceLocked }} /></group>
+      <group ref={environment}><StaticEnvironment select={selectObject} {...{ layout, activeItem, entranceLocked, stackedChairs }} /></group>
+      {borrowed.filter(chair => chair.location === 'floor').map(chair =>
+        <Chair key={chair.id} at={[chair.position[0], 0, chair.position[1]]} rotation={chair.rotation + Math.PI} />)}
       <Driver {...{ simulation, running, speed, refresh }} />
       <ViewControls {...{ follow, simulation, command }} />
       {!editing && people.map((config, index) => <Character key={config.id}

@@ -173,7 +173,7 @@ function SmallFridge({ width, depth, height, color = '#dce5e5' }) {
   </>
 }
 
-function Decoration({ item, select, palette }) {
+function Decoration({ item, select, palette, stackedChairs }) {
   const { id, name, width, depth, type, variant, scale, color, height = 1.7 } = item
   const detail = type === 'oven' ? 'Countertop oven on a stand' :
     type === 'small-printer' ? 'Compact printer on a stand' :
@@ -191,6 +191,25 @@ function Decoration({ item, select, palette }) {
     {type === 'chair' && <Chair color={color ?? palette.fabric} />}
     {(type === 'oven' || type === 'small-printer') && <Appliance {...{ type, width, depth, color, palette }} />}
     {type === 'small-fridge' && <SmallFridge {...{ width, depth, height, color }} />}
+    {type === 'tv' && <>
+      <Block at={[0, .055, 0]} size={[width * .57, .11, depth]} color={color ?? '#343f45'} />
+      <Block at={[0, .43, 0]} size={[.10, .75, .15]} color={color ?? '#343f45'} />
+      <Block at={[0, height - .38, 0]} size={[width, .76, .095]} color={color ?? '#343f45'} />
+      <Block at={[0, height - .38, .05]} size={[width - .075, .68, .014]} color="#22313d" />
+      <Block at={[width * .39, height - .731, .059]} size={[.035, .014, .01]} color="#75b5a8" />
+    </>}
+    {type === 'shredder' && <>
+      <Block at={[0, height / 2, 0]} size={[width, height, depth]} color={color ?? '#435258'} />
+      <Block at={[0, height * .44, depth / 2]} size={[width * .66, height * .54, .015]} color="#667679" />
+      <Block at={[0, height + .003, -.025]} size={[width * .69, .012, .043]} color="#202b2f" />
+      <Block at={[width * .34, height + .003, .066]} size={[.045, .013, .037]} color="#76b09e" />
+    </>}
+    {type === 'purifier' && <>
+      <Round at={[0, height / 2, 0]} size={[width, height, depth]} color={color ?? '#e5ebe7'} />
+      <Round at={[0, height * .76, 0]} size={[width + .005, .024, depth + .005]} color="#a8bfba" />
+      <Round at={[0, height + .004, 0]} size={[width * .79, .014, depth * .79]} color="#68807d" />
+      <Round at={[0, height + .014, 0]} size={[.065, .016, .065]} color="#afdfca" />
+    </>}
     {type === 'cabinet' && <>
       <Block at={[0, height / 2 + .04, 0]} size={[width, height - .08, depth]} color={color ?? palette.wood} />
       <Block at={[0, .055, 0]} size={[width - .08, .11, depth - .07]} color={palette.wall} />
@@ -203,7 +222,8 @@ function Decoration({ item, select, palette }) {
     {type === 'storage' && <>
       <Block at={[0, .018, 0]} size={[width, .032, depth]} color={color ?? palette.fabric} shadow={false} />
       <group position={[0, .01, 0]} scale={.86}>
-        {[0, 1, 2].map(i => <Chair key={i} at={[0, i * .105, i * .037]} color={color ?? '#64867d'} rotation={Math.PI} />)}
+        {Array.from({ length: stackedChairs }, (_, i) =>
+          <Chair key={i} at={[0, i * .058, i * .015]} color={color ?? '#64867d'} rotation={Math.PI} />)}
       </group>
     </>}
     {type === 'paper-box' && <>
@@ -236,7 +256,7 @@ function Decoration({ item, select, palette }) {
   </group>
 }
 
-export function Environment({ select, layout, activeItem, entranceLocked }) {
+export function Environment({ select, layout, activeItem, entranceLocked, stackedChairs = 6 }) {
   const { items, workstations, palette } = layout
   const [selectionWidth, , selectionDepth] = itemScale(activeItem ?? undefined)
   return <>
@@ -245,7 +265,7 @@ export function Environment({ select, layout, activeItem, entranceLocked }) {
     <PrinterStation {...{ select, layout }} />
     {workstations.map((desk, index) => <Desk key={desk.id} {...{ desk, index, select, palette }} />)}
     {items.filter(item => !['desk', 'service', 'wall', 'entrance'].includes(item.type)).map(item =>
-      <Decoration key={item.id} {...{ item, select, palette }} />)}
+      <Decoration key={item.id} {...{ item, select, palette, stackedChairs }} />)}
     {activeItem && <mesh position={[activeItem.x, .057, activeItem.z]} rotation={[-Math.PI / 2, 0, activeItem.angle * Math.PI / 180]} raycast={() => null}>
       <planeGeometry args={[activeItem.width * selectionWidth + .23, activeItem.depth * selectionDepth + .23]} />
       <meshBasicMaterial color="#1c875b" opacity={.38} transparent depthWrite={false} />

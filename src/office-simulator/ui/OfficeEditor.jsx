@@ -8,10 +8,12 @@ const categories = {
   'paper-box': 'Paper storage', mop: 'Cleaning supplies',
   rug: 'Rugs', table: 'Side tables', 'rectangular-table': 'Rectangular tables', 'round-table': 'Round tables', chair: 'Chairs',
   oven: 'Ovens', 'small-fridge': 'Fridges', 'small-printer': 'Small printers', cabinet: 'Storage cabinets',
+  tv: 'TVs', shredder: 'Paper shredders', purifier: 'Air purifiers',
   dispenser: 'Water dispensers', wall: 'Partitions', entrance: 'Main entrance',
 }
 const itemColors = {
   service: '#dce4dc', 'small-printer': '#dce4dc', oven: '#a5adb0', 'small-fridge': '#dce5e5', dispenser: '#e6eee9',
+  tv: '#343f45', shredder: '#435258', purifier: '#e5ebe7',
   'water-storage': '#75a9ca', 'paper-box': '#b98a60', mop: '#927152',
 }
 

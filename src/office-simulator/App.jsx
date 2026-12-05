@@ -7,6 +7,7 @@ import { day, isLunch } from './data/employees.js'
 import { newEmployee } from './data/roster.js'
 import { restoreOffice } from './data/ciasOffice.js'
 import { OfficeSimulation, formatTime } from './sim/engine.js'
+import { endMeeting, startMeeting } from './sim/meeting.js'
 import { layoutGeometry } from './sim/editorLayout.js'
 import { OfficeScene } from './scene/OfficeScene.jsx'
 import { EventRow, Portrait } from './ui/People.jsx'
@@ -107,6 +108,8 @@ function App({ data, canEdit, saveShared, approvedLeave, attendance, attendanceR
   const lightsOff = simulation.lightsOff
   const entranceLocked = simulation.entranceLocked
   const present = simulation.people.filter(person => person.visible).length
+  const meeting = simulation.meeting
+  const seated = meeting && [...meeting.participants.values()].filter(participant => participant.seated).length
   const chosen = selection?.kind === 'person' ? staff.find(person => person.id === selection.id) : null
   const live = chosen && simulation.people.find(person => person.id === chosen.id)
   const inspect = selection?.kind === 'object' ? selection : null
@@ -186,6 +189,16 @@ function App({ data, canEdit, saveShared, approvedLeave, attendance, attendanceR
     refresh()
   }
   const toggleRunning = () => setRunning(value => !value)
+  const toggleMeeting = () => {
+    if (simulation.meeting) endMeeting(simulation)
+    else if (!startMeeting(simulation)) {
+      setNotice({ text: 'A meeting needs employees in the office and reachable chairs near the executive table.', error: true })
+      return
+    }
+    setNotice('')
+    setRunning(true)
+    refresh()
+  }
 
   const simulationKeydown = event => {
     if (editingOffice || event.code !== 'Space' || event.repeat ||
@@ -257,7 +270,7 @@ function App({ data, canEdit, saveShared, approvedLeave, attendance, attendanceR
         <div className="header-actions">
           <span className="live-pill"><i className={running && attendanceReady && !editingOffice ? 'pulse-dot' : 'pause-dot'} />
             {editingOffice ? 'Layout editing' : running && attendanceReady ? 'Simulation live' : 'Simulation paused'}</span>
-          {canEdit && <button type="button" className="secondary-button edit-office-button" onClick={beginEditor} disabled={editingOffice} aria-label="Edit office"><PencilRuler size={16} /><span>Edit office</span></button>}
+          {canEdit && <button type="button" className="secondary-button edit-office-button" onClick={beginEditor} disabled={editingOffice || Boolean(meeting)} aria-label="Edit office"><PencilRuler size={16} /><span>Edit office</span></button>}
           <span className="header-divider" />
           <IconButton title="Dark mode" onClick={toggleTheme} pressed={darkMode}>{darkMode ? <Sun size={19} /> : <Moon size={19} />}</IconButton>
           <IconButton title={sidebar ? 'Hide sidebar' : 'Show sidebar'} onClick={() => setSidebar(value => !value)} pressed={sidebar}
@@ -272,7 +285,7 @@ function App({ data, canEdit, saveShared, approvedLeave, attendance, attendanceR
         <h1>Office Simulator</h1>
         <div className="clock-card"><span className="clock-icon"><Clock3 size={21} strokeWidth={1.9} /></span><div><span>{lunchBreak ? 'LUNCH BREAK' : 'OFFICE TIME'} · DAY {simulation.dayNumber}</span><strong>{formatTime(time)}</strong></div></div>
       </div>
-      {attendance && !editingOffice && <form className="office-preview" onSubmit={event => {
+      {attendance && !editingOffice && !meeting && <form className="office-preview" onSubmit={event => {
         event.preventDefault()
         const [hours, minutes] = previewTime.split(':').map(Number)
         if (!Number.isInteger(hours) || !Number.isInteger(minutes)) return
@@ -283,6 +296,15 @@ function App({ data, canEdit, saveShared, approvedLeave, attendance, attendanceR
         <label>Preview time <input type="time" required value={previewTime} onChange={event => setPreviewTime(event.target.value)} /></label>
         <button type="submit" className="secondary-button">Go to time</button>
       </form>}
+      <div className="office-meeting">
+        <button type="button" className="secondary-button" onClick={toggleMeeting}
+          disabled={editingOffice || !attendanceReady || (meeting ? meeting.phase === 'ending' : !present)}>
+          <Users size={16} /> {meeting ? 'End meeting' : 'Call meeting'}
+        </button>
+        {meeting && <span role="status">{meeting.phase === 'ending' ? 'Returning meeting chairs…' :
+          meeting.phase === 'active' ? 'Meeting in progress' : 'Setting up the meeting'}{meeting.phase !== 'ending' &&
+          ` · ${seated} of ${meeting.participants.size} seated`}</span>}
+      </div>
 
       <div className={'dashboard ' + (!sidebar ? 'dashboard-wide' : '')}>
         <section className="scene-card" aria-label="Interactive 3D office">
@@ -328,7 +350,7 @@ function App({ data, canEdit, saveShared, approvedLeave, attendance, attendanceR
                 {running ? <Pause size={17} fill="currentColor" /> : <Play size={16} fill="currentColor" />}
                 {running ? 'Pause' : 'Resume'}
               </button>
-              <IconButton title="Restart workday" onClick={restart} disabled={editingOffice}><RotateCcw size={17} /></IconButton>
+              <IconButton title="Restart workday" onClick={restart} disabled={editingOffice || Boolean(meeting)}><RotateCcw size={17} /></IconButton>
               <span className="toolbar-divider" />
               <div className="speed-set" aria-label="Simulation speed">
                 {[1, 2, 5].map(value => <button key={value} className={speed === value ? 'speed-active' : ''} aria-label={value + 'x speed'} aria-pressed={speed === value} onClick={() => setSpeed(value)}>{value}x</button>)}

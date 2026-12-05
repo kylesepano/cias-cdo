@@ -12,6 +12,7 @@
   const printing = activity === 'print'
   const filling = activity === 'water'
   const heating = activity === 'oven'
+  const carryingChair = Boolean(person.carryingChair)
   const sip = drinking ? Math.pow((1 + Math.sin(time * 1.85)) * .5, 1.75) : 0
   return {
     lift: (walking ? Math.abs(Math.sin(gait)) * .06 : breath * .009) - .255 * seated,
@@ -23,13 +24,13 @@
       knee: (1 - seated) * Math.max(0, -side * swing) * .50 + seated * 1.5,
     })),
     arms: [-1, 1].map(side => ({
-      shoulder: -side * swing * .43 - (typing ? .82 : .25 * seated)
+      shoulder: carryingChair ? -.95 : -side * swing * .43 - (typing ? .82 : .25 * seated)
         - (talking ? .32 + Math.sin(time * 5 + side) * .26 : 0)
         - (drinking && side > 0 ? .69 + .61 * sip : 0)
         - (printing && side > 0 ? .91 + .14 * Math.sin(time * 7) : 0)
         - (filling ? side > 0 ? .85 : .56 + .16 * Math.sin(time * 5) : 0)
         - (heating ? .74 + Math.sin(time * 4 + side) * .16 : 0),
-      elbow: (typing ? -.52 + .135 * Math.sin(time * 14 + side * 1.6) : -.14)
+      elbow: carryingChair ? -.58 : (typing ? -.52 + .135 * Math.sin(time * 14 + side * 1.6) : -.14)
         - (talking ? .39 + .22 * Math.sin(time * 4.2 + side) : 0)
         - (drinking && side > 0 ? .38 + .68 * sip : 0)
         - (printing && side > 0 ? .28 : 0)

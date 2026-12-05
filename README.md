@@ -67,6 +67,8 @@ In **Administration → Add account**, enter the staff member’s first and last
 
 Staff can use **My avatar** in the simulator to open their profile. The same link works for every signed-in employee at `/office-simulator?employee=me`. **View avatar** in the Employees directory opens the selected colleague's simulator profile.
 
+Use **Call meeting** when employees are present in the simulation. They sit by the executive table, using nearby chairs first. Avatars marked **Man** fetch spare chairs when available, with other attendees helping if needed. **End meeting** returns the borrowed chairs to the stack. The meeting runs in the current simulator session.
+
 **Attendance date** defaults to today in Philippine time. The simulator uses approved leave, office-wide events in the Calendar's **Holiday** category, and overtime scheduled for linked employees. A calendar manager can assign one overtime shift per employee per date under **Overtime**. Regular-day overtime extends the 5:00 PM workday until the recorded end time. On a holiday, only assigned employees can appear during the recorded overtime hours. Approved leave takes precedence. Use **Preview time** to jump to a specific time and inspect the expected attendance, then resume the repeating 24-hour animation if needed.
 
 Signed-in active staff can view the shared floor plan. Staff with calendar management access can edit it. Shared saves use a version check. If someone saves first, the other editor can reload the current shared office.

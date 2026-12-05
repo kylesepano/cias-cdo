@@ -2,6 +2,7 @@
 import { useFrame } from '@react-three/fiber'
 import { MeshBasicMaterial, RingGeometry } from 'three'
 import { avatars } from '../data/avatars.js'
+import { Chair } from './Furniture.jsx'
 import { Block, Round } from './geometry.jsx'
 import { samplePose } from './poses.js'
 
@@ -141,11 +142,16 @@ const Avatar = ProceduralAvatar
 
 export function Character({ config, person, simulation, selected, select }) {
   const root = useRef()
+  const carriedChair = useRef()
   useFrame(() => {
     if (!root.current) return
     root.current.visible = person.visible
     root.current.position.set(person.x, .035, person.z)
     root.current.rotation.y = person.angle
+    if (carriedChair.current) {
+      carriedChair.current.visible = Boolean(person.carryingChair)
+      carriedChair.current.position.y = .62 + .025 * Math.sin(person.stride * 7.8)
+    }
   })
   return <group ref={root} visible={person.visible}>
     <group onClick={event => { event.stopPropagation(); select(config.id) }}>
@@ -154,6 +160,9 @@ export function Character({ config, person, simulation, selected, select }) {
         <meshBasicMaterial visible={false} />
       </mesh>
       <Avatar config={config} person={person} simulation={simulation} />
+      <group ref={carriedChair} visible={false} position={[0, .62, .66]} rotation={[-.14, 0, 0]}>
+        <Chair rotation={Math.PI} scale={.83} />
+      </group>
     </group>
     {selected && <mesh position={[0, .021, 0]} rotation={[-Math.PI / 2, 0, 0]} geometry={ring} material={highlight} />}
   </group>
