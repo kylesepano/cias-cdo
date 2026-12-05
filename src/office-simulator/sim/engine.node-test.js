@@ -369,3 +369,15 @@ test('CIAS regular days use the recorded overtime end and remove simulated overt
   sim.seek(19 * 60 + 30)
   assert.equal(sim.entranceLocked, true)
 })
+
+test('an employee on approved hourly leave returns to the office after their leave ends', () => {
+  const employee = { ...employees[0], employeeId: 'employee-1' }
+  const sim = new OfficeSimulation([employee])
+  sim.approvedLeaveWindows.set(employee.employeeId, [[9 * 60, 10 * 60]])
+  sim.seek(9 * 60 + 15)
+  assert.equal(sim.displayActivity(sim.people[0]), 'onLeave')
+  assert.equal(sim.people[0].visible, false)
+  advanceUntil(sim, () => sim.minute >= 10 * 60 + 10)
+  assert.equal(sim.people[0].visible, true)
+  assert.notEqual(sim.displayActivity(sim.people[0]), 'onLeave')
+})

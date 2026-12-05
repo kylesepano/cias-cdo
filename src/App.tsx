@@ -20,7 +20,7 @@ const ProjectDetails=lazy(()=>import('./pages/Projects').then(module=>({default:
 const Engagements=lazy(()=>import('./pages/Work').then(module=>({default:module.Engagements})))
 const Workspace=lazy(()=>import('./pages/Work').then(module=>({default:module.Workspace})))
 const Announcements=lazy(()=>import('./pages/Operations').then(module=>({default:module.Announcements})))
-const Leave=lazy(()=>import('./pages/Operations').then(module=>({default:module.LeavePage})))
+const Leave=lazy(()=>import('./pages/Leave'))
 const Employees=lazy(()=>import('./pages/Operations').then(module=>({default:module.Employees})))
 const Notifications=lazy(()=>import('./pages/Operations').then(module=>({default:module.Notifications})))
 const Reports=lazy(()=>import('./pages/Operations').then(module=>({default:module.Reports})))

@@ -296,28 +296,44 @@ async function announcements() {
   })
 }
 async function leaveRequests() {
-  await batch(leaveNames,async (username)=>{
+  const reviewer=qaPage('roa')
+  const type=run+' Training Leave'
+  await go(reviewer,'/leave?view=types','Leave')
+  if(!await exactText(reviewer,type).count()){
+    await button(reviewer,'Add leave type').click()
+    await field(dialog(reviewer),'Leave type name').fill(type)
+    await submit(reviewer,'Save leave type')
+  }
+  for(const username of leaveNames) {
     const p=qaPage(username),index=leaveNames.indexOf(username)
     await go(p,'/leave','Leave')
     const reason=run+' '+username+' leave workflow check'
     if(!await exactText(p,reason).count()){
+      await go(reviewer,'/leave?view=credits','Leave')
+      await reviewer.getByLabel('Employee for leave credits').selectOption({label:name(username)})
+      const credit=reviewer.locator('.leave-admin-row').filter({hasText:type})
+      await credit.getByRole('button',{name:/^(Add|Edit) credit$/}).click()
+      await field(dialog(reviewer),'Available credit').fill('8')
+      await submit(reviewer,'Save credit')
+      await p.reload()
       await button(p,'Request leave').click()
       const box=dialog(p)
-      await field(box,'First day').fill(today.plus({days:5+index}).toISODate())
-      await field(box,'Last day').fill(today.plus({days:5+index}).toISODate())
+      await select(box,'Leave type').selectOption({label:type})
+      await select(box,'Request in').selectOption('hours')
+      await field(box,'Date').fill(today.plus({days:5+index}).toISODate())
       await field(box,'Reason (visible to leave reviewers)').fill(reason)
       await submit(p,'Submit request')
     }
     await exactText(p,reason).waitFor()
     counters.leave++
-  })
-  const reviewer=qaPage('roa')
-  await go(reviewer,'/leave','Leave')
+  }
+  await go(reviewer,'/leave?view=review','Leave')
+  await reviewer.getByLabel('Request status',{exact:true}).selectOption('')
   for(const [index,username] of leaveNames.entries()){
     if(index===5) continue
     const row=reviewer.locator('.leave-row').filter({hasText:run+' '+username+' leave workflow check'})
     await row.waitFor()
-    if(await button(row,index<3?'Approve':'Decline').count()) await button(row,index<3?'Approve':'Decline').click()
+    if(await button(row,index<3?'Approve':'Deny').count()) await button(row,index<3?'Approve':'Deny').click()
     await exactText(row,index<3?'Approved':'Declined').waitFor()
   }
   const outsider=qaPage('sellote')

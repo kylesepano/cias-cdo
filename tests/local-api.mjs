@@ -111,7 +111,14 @@ test('Supabase Auth, direct API RLS, and persisted CIAS workflows',async t=>{
     })
     await t.test('leave reasons are private, and only approval publishes an all-day calendar block',async()=>{
       const reason='QA private '+prefix
-      leave=(await ok(member.api.from('leave_requests').insert({starts_on:'2026-11-27',ends_on:'2026-11-28',reason}).select('id').single())).id
+      const type=(await ok(rows(member.api,'leave_types').eq('name','Vacation Leave')))[0].id
+      await rpc(head.api,'set_leave_balance',{employee:member.id,leave_type:type,balance_minutes:960})
+      const request={target:null,employee:member.id,leave_type:type,first_day:'2026-11-27',last_day:'2026-11-28',
+        start_at_minute:null,duration_minutes:null,reason_text:reason}
+      assert.ok((await member.api.from('leave_requests').insert({starts_on:request.first_day,ends_on:request.last_day,reason})).error)
+      leave=await rpc(member.api,'save_leave_request',request)
+      assert.equal((await ok(rows(member.api,'leave_balances').eq('type_id',type)))[0].available_minutes,480)
+      assert.deepEqual(await ok(rows(outsider.api,'leave_balances').eq('employee_id',member.id)),[])
       assert.equal((await ok(rows(outsider.api,'leave_requests').eq('id',leave))).length,0)
       assert.equal((await ok(rows(head.api,'leave_requests').eq('id',leave)))[0].reason,reason)
       const published=()=>ok(rows(outsider.api,'calendar_events').eq('owner_id',member.id).eq('managed_leave',true))
@@ -123,6 +130,41 @@ test('Supabase Auth, direct API RLS, and persisted CIAS workflows',async t=>{
       assert.equal((await ok(rows(outsider.api,'leave_requests').eq('id',leave))).length,0)
       assert.ok((await head.api.rpc('review_leave',{target:leave,approve:true})).error)
       assert.equal((await published()).length,1)
+    })
+    await t.test('hourly leave reserves credits atomically and returns them on denial or cancellation',async()=>{
+      const type=await rpc(head.api,'save_leave_type',{target:null,label:prefix+' Wellness',enabled:true})
+      try {
+        assert.ok((await member.api.rpc('set_leave_balance',{employee:member.id,leave_type:type,balance_minutes:500})).error)
+        await rpc(head.api,'set_leave_balance',{employee:member.id,leave_type:type,balance_minutes:120})
+        const balance=async()=>(await ok(rows(member.api,'leave_balances').eq('type_id',type)))[0].available_minutes
+        const request={target:null,employee:member.id,leave_type:type,first_day:'2026-12-07',last_day:'2026-12-07',
+          start_at_minute:540,duration_minutes:90,reason_text:'QA hourly '+prefix}
+        const responses=await Promise.all([member.api.rpc('save_leave_request',request),member.api.rpc('save_leave_request',request)])
+        assert.equal(responses.filter(result=>!result.error).length,1)
+        const id=responses.find(result=>!result.error).data
+        assert.equal(await balance(),30)
+        assert.ok((await member.api.rpc('save_leave_request',{...request,target:id,duration_minutes:60})).error)
+        await rpc(head.api,'save_leave_request',{...request,target:id,duration_minutes:60})
+        assert.equal(await balance(),60)
+        await rpc(head.api,'review_leave',{target:id,approve:false})
+        assert.equal(await balance(),120)
+        assert.ok((await head.api.rpc('review_leave',{target:id,approve:false})).error)
+        const approved=await rpc(member.api,'save_leave_request',request)
+        await rpc(head.api,'review_leave',{target:approved,approve:true})
+        const detail=(await ok(rows(head.api,'leave_requests').eq('id',approved)))[0]
+        const block=(await ok(rows(outsider.api,'calendar_events').eq('id',detail.calendar_event_id)))[0]
+        assert.equal(block.all_day,false)
+        assert.equal(Date.parse(block.ends_at)-Date.parse(block.starts_at),90*60_000)
+        await rpc(head.api,'cancel_leave_request',{target:approved})
+        assert.equal(await balance(),120)
+        assert.equal((await ok(rows(outsider.api,'calendar_events').eq('id',detail.calendar_event_id))).length,0)
+        await rpc(head.api,'save_leave_type',{target:type,label:prefix+' Wellness',enabled:false})
+        assert.ok((await member.api.rpc('save_leave_request',request)).error)
+      } finally {
+        sql('delete from public.leave_request_approvals where request_id in (select id from public.leave_requests where type_id='+uid(type)+'); '+
+          'delete from public.leave_requests where type_id='+uid(type)+'; delete from public.leave_balances where type_id='+uid(type)+
+          '; delete from public.leave_types where id='+uid(type)+';')
+      }
     })
     await t.test('birthday opt-in shares only month and day, and notices record acknowledgements',async()=>{
       const publicBirthday=async ()=>(await rpc(outsider.api,'directory')).find(row=>row.id===member.id)

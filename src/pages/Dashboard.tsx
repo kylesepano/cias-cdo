@@ -6,6 +6,7 @@ import { can,day,db,now,pretty,rpc,unwrap,useDirectory,useRows,type Alert,type E
 import { birthdayEvents,expandEvents } from '../recurrence'
 import { Avatar,Button,Card,Empty,ErrorText,Status } from '../ui/controls'
 import { useCategories,useEvents,useExceptions } from '../calendar-data'
+import { usePendingLeave } from '../leave-data'
 
 export default function Dashboard({user}:{user:Profile}) {
   const today=now()
@@ -18,6 +19,7 @@ export default function Dashboard({user}:{user:Profile}) {
   const engagements=useQuery({queryKey:['audit_engagements','dashboard'],queryFn:()=>unwrap<Engagement[]>(
     db.from('audit_engagements').select('*').eq('kind','audit').order('created_at',{ascending:false}).limit(5))})
   const activity=useRows<Alert>('notifications','created_at',4)
+  const pendingLeave=usePendingLeave(user.id,can(user,'leave:approve'))
   const assigned=useQuery({queryKey:['task_assignees','mine',user.id],queryFn:()=>unwrap<{task_id:string}[]>(db.from('task_assignees').select('task_id').eq('user_id',user.id))})
   const unread=useQuery({queryKey:['conversation_unread'],queryFn:()=>rpc<{unread:number}[]>('conversation_unread'),refetchInterval:15000})
   const work=(tasks.data || []).filter(task=>assigned.data?.some(row=>row.task_id===task.id))
@@ -54,12 +56,17 @@ export default function Dashboard({user}:{user:Profile}) {
         <Button asChild className="hero-button"><Link to="/tasks">View my tasks <ArrowRight size={16}/></Link></Button>
       </div>
     </section>
+    {!!pendingLeave.data && <Link to="/leave?view=review" className="dashboard-leave-notice card">
+      <span className="stat-icon sand"><BellRing size={19}/></span>
+      <div><strong>{pendingLeave.data} {pendingLeave.data===1 ? 'leave request needs' : 'leave requests need'} review</strong>
+        <small>Open the leave queue to approve or deny.</small></div><ArrowRight size={18}/>
+    </Link>}
     <div className="stat-grid">
       {stats.map(({label,value,detail,icon:Icon,to,className})=><Link className="stat card" key={label} to={to}>
         <div><span className={'stat-icon '+className}><Icon size={19}/></span><ArrowDownRight className="stat-arrow" size={16}/></div>
         <strong>{value}</strong><h2>{label}</h2><p>{detail}</p></Link>)}
     </div>
-    <ErrorText issue={events.error || exceptions.error || people.error || assigned.error || tasks.error || notices.error || unread.error || engagements.error || activity.error}/>
+    <ErrorText issue={events.error || exceptions.error || people.error || assigned.error || tasks.error || notices.error || unread.error || engagements.error || activity.error || pendingLeave.error}/>
     <div className="dashboard-grid">
       <Card title="Office schedule" description="Upcoming events in Philippine time" action={<Link className="text-link" to="/calendar">Full calendar <ArrowRight size={14}/></Link>}>
         <div className="schedule-grid">

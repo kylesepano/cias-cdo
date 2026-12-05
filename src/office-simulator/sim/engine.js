@@ -43,6 +43,7 @@ export class OfficeSimulation {
   constructor(staff, { seed = 430, layout = baseLayout, navigation = defaultNavigation } = {}) {
     this.staff = staff
     this.approvedLeave = new Set()
+    this.approvedLeaveWindows = new Map()
     this.attendance = null
     this.seed = seed
     this.layout = layout
@@ -87,7 +88,8 @@ export class OfficeSimulation {
 
   duty(person) {
     const { employeeId, onLeave, status } = this.staff[person.index]
-    if (employeeId ? this.approvedLeave.has(employeeId) : onLeave) return 'onLeave'
+    if (employeeId ? this.approvedLeave.has(employeeId) || this.approvedLeaveWindows.get(employeeId)
+      ?.some(([start, end]) => this.minute >= start && this.minute < end) : onLeave) return 'onLeave'
     if (status === 'field') return 'field'
     if (this.attendance?.holiday && !person.overtime) return 'holiday'
     if (!this.attendance?.holiday && isLunch(this.minute)) return 'lunch'

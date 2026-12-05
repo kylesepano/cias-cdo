@@ -84,7 +84,7 @@ export default function CiasOffice({ user }) {
   const inFlight = useRef(false)
   const leave = useQuery({
     queryKey: [...leaveKey, officeDate],
-    queryFn: () => rpc('office_simulator_leave', { office_date: officeDate }),
+    queryFn: () => rpc('office_simulator_leave_windows', { office_date: officeDate }),
     enabled: Boolean(shared), refetchInterval: 60_000,
   })
   const holidays = useEvents(from, to, true)

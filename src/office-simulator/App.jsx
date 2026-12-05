@@ -68,7 +68,13 @@ function App({ data, canEdit, saveShared, approvedLeave, attendance, attendanceR
   const simulation = simulationRef.current
   const [, refresh] = useReducer(value => value + 1, 0)
   useLayoutEffect(() => {
-    simulation.approvedLeave = new Set(approvedLeave)
+    const windows = new Map()
+    for (const row of approvedLeave ?? []) {
+      const shifts = windows.get(row.employee_id) ?? []
+      shifts.push([row.start_minute, row.end_minute])
+      windows.set(row.employee_id, shifts)
+    }
+    simulation.approvedLeaveWindows = windows
     refresh()
   }, [simulation, approvedLeave])
   useLayoutEffect(() => {

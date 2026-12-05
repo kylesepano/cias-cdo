@@ -2,41 +2,11 @@ import { useQuery } from '@tanstack/react-query'
 import { Bell, Check, Download, FileText, Pencil, Plus, Search } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { account,can,capabilities,day,db,downloadCsv,now,pretty,rpc,unwrap,useAction,useDirectory,useRows,values,type Alert,type Leave,type Notice,type Profile } from '../data'
+import { account,can,capabilities,day,db,downloadCsv,now,pretty,rpc,unwrap,useAction,useDirectory,useRows,values,type Alert,type Notice,type Profile } from '../data'
 import { Avatar,Busy,Button,Card,Dialog,Empty,ErrorText,Field,PageTitle,Status } from '../ui/controls'
 import { useCategories } from '../calendar-data'
 import { periodLabel,type ApprovedTask,type ReportPeriod } from '../accomplishments'
 import AccomplishmentEditor from './AccomplishmentEditor'
-
-export function LeavePage({user}:{user:Profile}) {
-  const leave=useRows<Leave>('leave_requests'), people=useDirectory()
-  const [open,setOpen]=useState(false)
-  const submit=useAction((data:Record<string,string>)=>unwrap(db.from('leave_requests').insert({
-    starts_on:data.starts_on,ends_on:data.ends_on,reason:data.reason,
-  })),['leave_requests'],()=>setOpen(false))
-  const review=useAction((data:{target:string;approve:boolean})=>rpc('review_leave',data),['leave_requests','calendar_events','notifications'])
-  return <><PageTitle title="Leave" description="Submit requests and track their approval."><Button variant="primary" onClick={()=>{submit.reset();setOpen(true)}}><Plus size={17}/> Request leave</Button></PageTitle>
-    <Card title={can(user,'leave:approve') ? 'Leave requests' : 'My requests'}>
-      <ErrorText issue={leave.error || review.error}/>
-      {leave.isPending ? <Busy/> : !leave.data?.length ? <Empty title="No leave requests"/> : <div className="record-list">
-        {leave.data.map(item=><div className="record-row leave-row" key={item.id}>
-          <Avatar name={people.data?.find(p=>p.id===item.requester_id)?.full_name || user.full_name}/>
-          <div><strong>{item.requester_id===user.id ? 'My leave' : people.data?.find(p=>p.id===item.requester_id)?.full_name || 'Former employee'}</strong>
-            <small>{pretty(item.starts_on)} – {pretty(item.ends_on)}</small><p className="preserve">{item.reason}</p></div>
-          <Status status={item.status}/>
-          {item.status==='pending' && item.requester_id!==user.id && can(user,'leave:approve') && <div className="actions">
-            <Button size="small" onClick={()=>review.mutate({target:item.id,approve:false})} disabled={review.isPending}>Decline</Button>
-            <Button size="small" variant="primary" onClick={()=>review.mutate({target:item.id,approve:true})} disabled={review.isPending}>Approve</Button>
-          </div>}
-        </div>)}</div>}
-    </Card>
-    {open && <Dialog title="Request leave" close={()=>setOpen(false)}><form className="form-grid" onSubmit={e=>{e.preventDefault();submit.mutate(values(e.currentTarget))}}>
-      <Field label="First day"><input name="starts_on" type="date" required/></Field>
-      <Field label="Last day"><input name="ends_on" type="date" required/></Field>
-      <Field label="Reason (visible to leave reviewers)" wide><textarea name="reason" rows={4} maxLength={4000} required/></Field>
-      <ErrorText issue={submit.error}/><div className="dialog-actions wide"><Button variant="primary" type="submit" disabled={submit.isPending}>Submit request</Button></div>
-    </form></Dialog>}</>
-}
 
 export function Announcements({user}:{user:Profile}) {
   const notice=useRows<Notice>('announcements'), people=useDirectory()

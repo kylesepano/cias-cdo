@@ -15,7 +15,7 @@ export const pickerValue = (date: string) => {
   return parsed.toUTC().toISO()
 }
 export const initials = (name = '') => name.trim().split(/\s+/).filter(Boolean).filter((_,i,a) => i === 0 || i === a.length - 1).map(piece => piece[0]).join('').toUpperCase()
-export const statusNames: Record<string, string> = {todo:'To do',in_progress:'In progress',submitted:'For review',completed:'Completed',needs_revision:'Needs revision',pending:'Pending',approved:'Approved',declined:'Declined'}
+export const statusNames: Record<string, string> = {todo:'To do',in_progress:'In progress',submitted:'For review',completed:'Completed',needs_revision:'Needs revision',pending:'Pending',approved:'Approved',declined:'Declined',cancelled:'Cancelled'}
 export const capabilities = ['calendar:manage','notices:manage','reports:view','directory:edit','task:create','task:review','engagement:create','leave:approve']
 export const configured = Boolean(import.meta.env.VITE_SUPABASE_URL && (import.meta.env.VITE_SUPABASE_ANON_KEY || import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY))
 export const db = createClient(import.meta.env.VITE_SUPABASE_URL || 'http://127.0.0.1:56321',
@@ -38,7 +38,6 @@ export interface Engagement {
 }
 export interface Notice { id: string; title: string; body: string; acknowledgement_required: boolean; author_id: string; created_at: string }
 export interface Alert { id: string; title: string; href: string; read_at: string | null; created_at: string }
-export interface Leave { id: string; requester_id: string; starts_on: string; ends_on: string; reason: string; status: string; created_at: string }
 
 export function can(user: Profile, name: string) {
   return user.system_role === 'superadmin' || user.capabilities.includes(name) ||
