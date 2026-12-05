@@ -13,6 +13,8 @@ export default defineConfig({
             { name: 'supabase', test: /node_modules[\\/]@supabase[\\/]/ },
             { name: 'react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/ },
             { name: 'forms', test: /node_modules[\\/](zod|react-hook-form|@hookform)[\\/]/ },
+            { name: 'three-core', test: /node_modules[\\/]three[\\/]build[\\/]three\.core\.js$/, priority: 2 },
+            { name: 'three-renderer', test: /node_modules[\\/]three[\\/]/, priority: 1 },
           ],
         },
       },

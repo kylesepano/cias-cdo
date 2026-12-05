@@ -51,7 +51,7 @@ In **Administration → Add account**, enter the staff member’s first and last
 
 ## Office workflows
 
-- **Home page.** The calendar is the default page. Signed-out visitors see the three starter schedules and a compact staff sign-in. Staff see their events after sign-in and can open Dashboard from the sidebar. On either calendar, clear **Show recurring events** to display only one-time events.
+- **Home page.** Staff land on Office Simulator after signing in at `/`. Calendar (`/calendar`), Messages (`/messages`), and My Tasks (`/tasks`) are separate pages. Signed-out visitors see the three starter calendar schedules beside the staff sign-in. On either calendar, clear **Show recurring events** to display only one-time events.
 - **Calendar.** Month, week, day and list views share the same bounded recurrence expansion. Office managers can import CSV using the in-app template and review duplicates before submitting. Short months skip dates that do not exist. February 29 birthdays appear in leap years. Editing or cancelling an individual date preserves the rest of the series. Changing a series start or recurrence pattern clears its prior exceptions, responses, and reminders. Reminder delivery uses the `cias-calendar-reminders` PostgreSQL cron job.
 - **Leave.** Reviewers can approve or decline requests. An approved request adds an all-day block covering the inclusive start and end dates. The request reason remains visible to the requester and authorized reviewers.
 - **Tasks and engagements.** Authorized users create engagements, choose members, and assign standalone or engagement tasks. Subtasks support up to eight levels, including the root. An assignee supplies the work completion date when submitting. An independent reviewer approves or returns the work, and CIAS records the approval date separately. Approved tasks appear in the accomplishment period that covers their work completion date. An engagement member must also be the task creator, assignee, or reviewer to see a particular task.
@@ -59,19 +59,31 @@ In **Administration → Add account**, enter the staff member’s first and last
 - **Directory and reports.** Staff can opt in to sharing only the month and day of their birthday. In **Reports**, choose a reporting period, edit and save your own accomplishment draft, and download Annex A (monthly summary) or Annex B (dated activities) as a Word file. New drafts start with approved tasks you can see. Office CSV reports still require report permissions.
 - **Prototype boundaries.** Attachments and document uploads are disabled. The private bucket denies client-side object access. The calendar supports editing one occurrence or the entire series. A split-series operation is outside the current prototype. The starter database contains the ten categories and three recurring office schedules. The integration tests load and remove a dummy Audit of HR workspace and sample tasks. Actual prior calendar records can be imported after the office supplies an approved CSV.
 
+## Set up the shared Office Simulator
+
+1. Open `export-office.html` on the **same origin and browser profile** as the existing standalone simulator. Use the same scheme, hostname, and port. The export page is included in the standalone project's `public` folder and production build. Click **Download office export**.
+2. Sign in to CIAS as a Superadmin or a user with calendar management access. On the Office Simulator home page, choose the downloaded JSON under **Office export**, then click **Import**. Import is available while the shared office is empty. The source browser data stays in place. Use **Use supplied layout** if you want to start from the bundled layout and example roster.
+3. Open **Employee links** to review avatars that still need a CIAS employee. Import links unique exact full-name matches automatically. For the rest, select the correct CIAS employee and save. Each link uses the CIAS employee's stable ID and keeps the avatar's appearance and workstation. A linked avatar follows the approved leave for the date shown above the scene, which defaults to today in Philippine time. The animation keeps its own repeating 24-hour clock.
+
+Signed-in active staff can view the shared floor plan. Staff with calendar management access can edit it. Shared saves use a version check. If someone saves first, the other editor can reload the current shared office.
+
 ## Verify
 
 ```shell
 npm test
+npm run test:simulator
 npm run build
 npm run test:api
 npm run test:browser
+npm run test:simulator:browser
 npm run test:reports
 ```
 
 The API tests require a running local stack and a fresh build. They create temporary fixture accounts, test live Auth, RLS, leave, task review and message delivery, and clean up afterward. The browser test requires the running Vite server and Microsoft Edge. Set `CIAS_BROWSER_CHANNEL=chrome` to use Chrome. Optional `CIAS_TEST_SCREENSHOTS` points to a folder for desktop and mobile screenshots using a dummy account.
 
 The report browser test saves and reopens a private draft and verifies the two Word downloads. Set `CIAS_REPORT_QA_DIR` to retain the generated test documents in a chosen folder.
+
+The simulator browser test requires a local stack with an empty shared office and a running CIAS app. It imports a temporary office through the UI, uses temporary accounts to check access, and removes its fixtures afterward.
 
 `npm run qa:office` exercises the local roster in Edge using forms, menus, and other browser controls. Set `CIAS_QA_PASSWORD` for the test roster. It leaves clearly labeled synthetic data in the two previous full months. `CIAS_QA_PHASE` can select individual checks, such as `calendar,reports`. Verified Word downloads go to the temporary output folder printed after the run.
 
@@ -83,6 +95,12 @@ The operator can run `node tests/local-roster.mjs` with `CIAS_ROSTER_FILE` and `
 2. Link the project using the Supabase CLI. Apply the migrations with `supabase db push` and deploy `supabase functions deploy accounts --no-verify-jwt`. Login is a public entry point. Other operations validate the user through GoTrue and check the scoped profile before performing privileged changes. The Supabase runtime supplies its server-side connection settings. Enable and verify pg_cron and Realtime for the migrated tables. Check that the private bucket access policy is present. [Supabase RLS](https://supabase.com/docs/guides/database/postgres/row-level-security)
 3. Provision dummy accounts first and verify username-only sign-in, confirmation, revocation, deactivation, and the disabled signup endpoint. For an approved hosted roster, set `CIAS_ALLOW_REMOTE=approved` and associate each row's `password_env` with a distinct temporary secret of at least 12 characters. The provisioning script rejects shared hosted credentials. Keep roster data and server keys in approved storage. [Supabase production security checklist](https://supabase.com/docs/guides/security/production-checklist)
 4. In Cloudflare Pages, connect the private GitHub repository, use `npm run build`, and publish `dist`. Configure `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` or `VITE_SUPABASE_PUBLISHABLE_KEY` for the intended environment. Use a staging Supabase project for previews. Set only the public frontend credentials in Pages. Test direct SPA links and redirects on the deployed address. [Cloudflare Pages build configuration](https://developers.cloudflare.com/pages/configuration/build-configuration/)
+
+### Vercel
+
+Apply `202611190009_office_simulator.sql` and any earlier pending migrations to the existing CIAS Supabase project with `supabase db push --remote` after linking the CLI to that project. The simulator uses CIAS Auth and the existing frontend Supabase connection. [Supabase migration workflow](https://supabase.com/docs/guides/local-development/database-migrations)
+
+In Vercel, select Vite, set the build command to `npm run build`, and use `dist` as the output directory. Set `VITE_SUPABASE_URL` and either `VITE_SUPABASE_PUBLISHABLE_KEY` or `VITE_SUPABASE_ANON_KEY` to the existing CIAS project. The included `vercel.json` enables direct links to workspace pages. Deploy, then verify sign-in and open `/calendar`, `/messages`, and `/tasks` directly in a new tab. [Vite on Vercel](https://vercel.com/docs/frameworks/frontend/vite)
 
 ## Operations before an office pilot
 

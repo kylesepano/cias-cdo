@@ -1,0 +1,366 @@
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
+import {
+  Activity as ActivityIcon, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Box, Clock3, Focus, Layers3, Minus, Moon, Mouse, PanelRight, Pause, Play, Plus, RotateCcw, Sun,
+  Lock, PencilRuler, ScanLine, UserRoundPlus, Users, X,
+} from 'lucide-react'
+import { day, isLunch } from './data/employees.js'
+import { newEmployee } from './data/roster.js'
+import { restoreOffice } from './data/ciasOffice.js'
+import { OfficeSimulation, formatTime } from './sim/engine.js'
+import { layoutGeometry } from './sim/editorLayout.js'
+import { OfficeScene } from './scene/OfficeScene.jsx'
+import { EventRow, Portrait } from './ui/People.jsx'
+import { AddEmployee, Profile, TeamRow } from './ui/Profile.jsx'
+import { useEmployeeDrag } from './ui/useEmployeeDrag.js'
+import { OfficeEditor } from './ui/OfficeEditor.jsx'
+import { useOfficeEditor } from './ui/useOfficeEditor.js'
+
+const panKeys = {
+  ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1],
+}
+
+const themeKey = 'office-simulator.display-theme'
+
+function useDisplayTheme() {
+  const [preference, setPreference] = useState(() => {
+    try {
+      const stored = localStorage.getItem(themeKey)
+      return stored === 'light' || stored === 'dark' ? stored : null
+    } catch { return null }
+  })
+  const [systemDark, setSystemDark] = useState(() => window.matchMedia('(prefers-color-scheme: dark)').matches)
+  const darkMode = preference ? preference === 'dark' : systemDark
+
+  useEffect(() => {
+    const media = window.matchMedia('(prefers-color-scheme: dark)')
+    const update = () => setSystemDark(media.matches)
+    media.addEventListener('change', update)
+    return () => media.removeEventListener('change', update)
+  }, [])
+
+  function toggleTheme() {
+    const next = darkMode ? 'light' : 'dark'
+    setPreference(next)
+    try { localStorage.setItem(themeKey, next) } catch {}
+  }
+
+  return [darkMode, toggleTheme]
+}
+
+function IconButton({ title, onClick, children, pressed, className = '', shortcut, disabled }) {
+  return <button className={'icon-button ' + className} title={title} aria-label={title} aria-pressed={pressed}
+    aria-keyshortcuts={shortcut} onClick={onClick} disabled={disabled}>{children}</button>
+}
+
+function App({ data, canEdit, saveShared, approvedLeave, controls }) {
+  const [darkMode, toggleTheme] = useDisplayTheme()
+  const [startingOffice] = useState(() => restoreOffice(data))
+  const [staff, setStaff] = useState(startingOffice.staff)
+  const [officeState, setOfficeState] = useState(startingOffice.office)
+  const [defaultDesign, setDefaultDesign] = useState(startingOffice.defaultDesign)
+  const rootRef = useRef(null)
+  const sidebarRef = useRef(null)
+  const viewportRef = useRef(null)
+  const picker = useRef(null)
+  const simulationRef = useRef(null)
+  if (!simulationRef.current) simulationRef.current = new OfficeSimulation(staff, officeState)
+  const simulation = simulationRef.current
+  const [, refresh] = useReducer(value => value + 1, 0)
+  useEffect(() => {
+    simulation.approvedLeave = new Set(approvedLeave)
+    refresh()
+  }, [simulation, approvedLeave])
+  const [running, setRunning] = useState(true)
+  const [speed, setSpeed] = useState(1)
+  const [selection, setSelection] = useState(null)
+  const [follow, setFollow] = useState(null)
+  const [sidebar, setSidebar] = useState(true)
+  const [tab, setTab] = useState('team')
+  const [names, setNames] = useState(true)
+  const [indicators, setIndicators] = useState(true)
+  const [command, setCommand] = useState(null)
+  const [newDraft, setNewDraft] = useState(null)
+  const [notice, setNotice] = useState(() => officeState.notice ? { text: officeState.notice } : '')
+  const editor = useOfficeEditor(officeState, defaultDesign, async (result, asDefault) => {
+    const nextDefault = asDefault ? result.design : defaultDesign
+    await saveShared({ design: result.design, defaultDesign: nextDefault, staff: simulation.staff })
+    const changed = layoutGeometry(result.layout) !== layoutGeometry(officeState.layout)
+    simulation.layout = result.layout
+    simulation.navigation = result.navigation
+    if (changed) simulation.restart()
+    setOfficeState(result)
+    if (asDefault) setDefaultDesign(result.design)
+    setNotice({ text: asDefault ? 'Office layout saved as shared default.' :
+      changed ? 'Office layout saved. The workday has restarted.' : 'Office appearance saved.' })
+  }, picker, viewportRef)
+  const editingOffice = Boolean(editor.draft)
+  const { workstations } = officeState.layout
+  const time = simulation.minute
+  const lunchBreak = isLunch(time)
+  const lightsOff = simulation.lightsOff
+  const entranceLocked = simulation.entranceLocked
+  const present = simulation.people.filter(person => person.visible).length
+  const chosen = selection?.kind === 'person' ? staff.find(person => person.id === selection.id) : null
+  const live = chosen && simulation.people.find(person => person.id === chosen.id)
+  const inspect = selection?.kind === 'object' ? selection : null
+  const progress = (time - day.start) / (day.end - day.start) * 100
+
+  useEffect(() => {
+    if (chosen && sidebar && rootRef.current?.clientWidth <= 760) {
+      sidebarRef.current?.scrollIntoView({ block: 'start' })
+    }
+  }, [chosen?.id, sidebar])
+
+  const toggleFollow = () => {
+    const next = follow ? null : chosen.id
+    setFollow(next)
+    if (next && rootRef.current?.clientWidth <= 760) {
+      viewportRef.current?.scrollIntoView({ block: 'start' })
+    }
+  }
+
+  const closeSelection = () => { setSelection(null); setFollow(null) }
+  const selectPerson = useCallback(id => {
+    setNewDraft(null)
+    setSelection({ kind: 'person', id })
+    setSidebar(true)
+    setTab('team')
+    setFollow(previous => previous === id ? previous : null)
+  }, [])
+  const selectObject = useCallback(object => {
+    setSelection({ kind: 'object', ...object })
+    setFollow(null)
+  }, [])
+  const jump = type => {
+    if (type === 'reset' || type === 'center') setFollow(null)
+    setCommand({ type })
+  }
+  const pan = (x, y) => {
+    setFollow(null)
+    setCommand({ type: 'pan', x, y })
+  }
+  const cameraKeydown = event => {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+    if (event.key === 'Home') {
+      event.preventDefault()
+      jump('center')
+    } else if (Object.hasOwn(panKeys, event.key)) {
+      event.preventDefault()
+      pan(...panKeys[event.key])
+    }
+  }
+  const startSceneGesture = event => {
+    if (editingOffice) {
+      editor.onPointerDown(event)
+      return
+    }
+    if (!canEdit || !(event.target instanceof HTMLCanvasElement)) return
+    const modifiedDrag = event.button === 0 && (event.ctrlKey || event.metaKey || event.shiftKey)
+    if (event.button === 2 || modifiedDrag || (event.pointerType === 'touch' && !event.isPrimary)) {
+      setFollow(null)
+      return
+    }
+    if (event.button !== 0) return
+    const id = picker.current?.personAt(event.clientX, event.clientY)
+    if (id && startDrag(event, id, true)) {
+      event.preventDefault()
+      event.stopPropagation()
+    }
+  }
+  const restart = () => {
+    simulation.restart()
+    closeSelection()
+    setCommand({ type: 'reset' })
+    setRunning(true)
+    refresh()
+  }
+  const toggleRunning = () => setRunning(value => !value)
+
+  const simulationKeydown = event => {
+    if (editingOffice || event.code !== 'Space' || event.repeat ||
+        event.target.closest('input, select, textarea, button, summary, [contenteditable]')) return
+    event.preventDefault()
+    toggleRunning()
+  }
+
+  const save = async edited => {
+    if (!canEdit || !simulation.deskAvailable(edited.desk, edited.id)) return false
+    const existing = simulation.staff.find(person => person.id === edited.id)
+    const next = existing
+      ? simulation.staff.map(person => person.id === edited.id ? { ...existing, ...edited } : person)
+      : [...simulation.staff, edited]
+    await saveShared({ design: officeState.design, defaultDesign, staff: next })
+    edited = next.find(person => person.id === edited.id)
+    if (!simulation.saveEmployee(edited)) return false
+    setStaff(simulation.staff)
+    return true
+  }
+
+  const saveWithNotice = async edited => {
+    try { return await save(edited) }
+    catch (error) { setNotice({ text: error.message, error: true }); return null }
+  }
+
+  const assignDesk = async (id, deskId) => {
+    const employee = simulation.staff.find(person => person.id === id)
+    const desk = workstations.find(item => item.id === deskId)
+    if (!employee || !desk || employee.desk === desk.id) return
+    const saved = await saveWithNotice({ ...employee, desk: desk.id })
+    if (saved === false) {
+      setNotice({ text: desk.name + ' is occupied. Drop on an available workstation.', error: true })
+      return
+    }
+    if (saved) setNotice({ text: employee.name + ' assigned to ' + desk.name + '.' })
+  }
+  const { draggedId, ghost, startDrag: beginDrag } = useEmployeeDrag(picker, selectPerson, assignDesk, () => {
+    setFollow(null)
+    setNotice('')
+  })
+  const startDrag = canEdit ? beginDrag : undefined
+  const dragged = staff.find(person => person.id === draggedId)
+  const dropDesks = dragged && workstations.filter(desk => desk.id !== dragged.desk && simulation.deskAvailable(desk.id, dragged.id))
+  const openDesks = workstations.filter(desk => simulation.deskAvailable(desk.id))
+  const beginAdd = () => {
+    if (!openDesks.length) return
+    closeSelection()
+    setNewDraft(newEmployee(staff, openDesks[0].id))
+  }
+  const beginEditor = () => {
+    closeSelection()
+    setNewDraft(null)
+    setNotice('')
+    setSidebar(true)
+    editor.begin()
+  }
+
+  useEffect(() => {
+    if (editingOffice && rootRef.current?.clientWidth <= 760) {
+      sidebarRef.current?.scrollIntoView({ block: 'start' })
+    }
+  }, [editingOffice])
+
+  return <div ref={rootRef} className="office-simulator" data-theme={darkMode ? 'dark' : 'light'} onKeyDown={simulationKeydown}>
+    <header className="office-topbar">
+      <div className="app-width topbar-inner">
+        <div className="office-brand"><span className="office-brand-mark"><Box size={23} strokeWidth={1.65} /></span><strong>Office Simulator</strong></div>
+        <div className="header-actions">
+          <span className="live-pill"><i className={running && !editingOffice ? 'pulse-dot' : 'pause-dot'} />
+            {editingOffice ? 'Layout editing' : running ? 'Simulation live' : 'Simulation paused'}</span>
+          {canEdit && <button type="button" className="secondary-button edit-office-button" onClick={beginEditor} disabled={editingOffice} aria-label="Edit office"><PencilRuler size={16} /><span>Edit office</span></button>}
+          <span className="header-divider" />
+          <IconButton title="Dark mode" onClick={toggleTheme} pressed={darkMode}>{darkMode ? <Sun size={19} /> : <Moon size={19} />}</IconButton>
+          <IconButton title={sidebar ? 'Hide sidebar' : 'Show sidebar'} onClick={() => setSidebar(value => !value)} pressed={sidebar}
+            disabled={editingOffice}><PanelRight size={19} /></IconButton>
+        </div>
+      </div>
+    </header>
+
+    <div className="app-width">
+      {!editingOffice && !newDraft && controls}
+      <div className="page-heading">
+        <h1>Office Simulator</h1>
+        <div className="clock-card"><span className="clock-icon"><Clock3 size={21} strokeWidth={1.9} /></span><div><span>{lunchBreak ? 'LUNCH BREAK' : 'OFFICE TIME'} · DAY {simulation.dayNumber}</span><strong>{formatTime(time)}</strong></div></div>
+      </div>
+
+      <div className={'dashboard ' + (!sidebar ? 'dashboard-wide' : '')}>
+        <section className="scene-card" aria-label="Interactive 3D office">
+          <div className={'viewport' + (editor.placing ? ' viewport-placing' : '') + (editor.dragging ? ' viewport-moving' : '')}
+            ref={viewportRef} tabIndex={0} role="group" aria-label="Office camera view" onKeyDown={cameraKeydown}
+            onPointerDownCapture={startSceneGesture} onPointerMove={editor.onPointerMove} onPointerUp={editor.endDrag}
+            onPointerCancel={event => editor.endDrag(event, true)} onLostPointerCapture={event => editor.endDrag(event, true)}
+            onClickCapture={editor.onClick}>
+            <OfficeScene {...{ simulation, speed, refresh, names, indicators, selection, selectPerson, follow, command,
+              picker, startDrag, dropDesks }}
+              layout={editor.layout} editing={editingOffice} activeItem={editor.activeItem} lightsOff={lightsOff} entranceLocked={entranceLocked} darkMode={darkMode}
+              selectObject={editingOffice ? editor.pickObject : selectObject} people={staff} running={running && !editingOffice} />
+            <div className="scene-caption"><span><Layers3 size={15} /> {editingOffice ? 'Layout preview' : 'Floor plan'}</span><span className="caption-divider" /><span>{lightsOff ? 'Lights off' : 'Isometric'}</span></div>
+            {entranceLocked && <div className="entrance-status"><Lock size={13} aria-hidden="true" /> Entrance locked</div>}
+            {editor.placing && <div className="placement-hint" role="status">Click the floor to place {editor.activeItem?.name}.</div>}
+            <div className="view-tools" role="group" aria-label="Camera controls">
+              <div className="camera-tool-row">
+                <IconButton title="Zoom in" onClick={() => jump('in')}><Plus size={19} /></IconButton>
+                <IconButton title="Zoom out" onClick={() => jump('out')}><Minus size={19} /></IconButton>
+                <IconButton title="Reset camera" onClick={() => jump('reset')}><Focus size={18} /></IconButton>
+              </div>
+              <div className="pan-pad" role="group" aria-label="Pan camera">
+                <IconButton className="pan-up" title="Pan up" shortcut="ArrowUp" onClick={() => pan(0, 1)}><ArrowUp size={16} /></IconButton>
+                <IconButton className="pan-left" title="Pan left" shortcut="ArrowLeft" onClick={() => pan(-1, 0)}><ArrowLeft size={16} /></IconButton>
+                <IconButton className="pan-center" title="Center view" shortcut="Home" onClick={() => jump('center')}>Center</IconButton>
+                <IconButton className="pan-right" title="Pan right" shortcut="ArrowRight" onClick={() => pan(1, 0)}><ArrowRight size={16} /></IconButton>
+                <IconButton className="pan-down" title="Pan down" shortcut="ArrowDown" onClick={() => pan(0, -1)}><ArrowDown size={16} /></IconButton>
+              </div>
+            </div>
+            {inspect && <div className="object-card"><span className="clock-icon"><ScanLine size={18} /></span><div><strong>{inspect.title}</strong><p>{inspect.id === 'entry' ? entranceLocked ? 'Locked while the office is empty' : 'Unlocked while employees are present' : inspect.detail}</p></div>
+              <IconButton title="Close object details" onClick={closeSelection}><X size={16} /></IconButton></div>}
+            {follow && !inspect && <div className="follow-state"><Focus size={15} /> Following {chosen?.name}</div>}
+            {(notice || dragged) && <div className={'assignment-notice' + (notice?.error ? ' assignment-error' : '')} role="status">
+              {dragged ? (dropDesks.length ? 'Drop on a highlighted workstation.' : 'All other workstations are occupied.') : notice.text}
+              {!dragged && <IconButton title="Dismiss assignment message" onClick={() => setNotice('')}><X size={15} /></IconButton>}
+            </div>}
+            <div className="view-hint"><Mouse size={14} /> {editingOffice ? 'Drag an item to move it' : 'Drag to orbit'} <span /> Right-drag to pan <span /> Scroll to zoom</div>
+          </div>
+          <div className="timeline" role="progressbar" aria-label="Day progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress)}><i style={{ width: progress + '%' }} /></div>
+          <div className="sim-toolbar">
+            <div className="transport">
+              <button className="play-button" onClick={toggleRunning} disabled={editingOffice} title={running ? 'Pause (Space)' : 'Resume (Space)'}>
+                {running ? <Pause size={17} fill="currentColor" /> : <Play size={16} fill="currentColor" />}
+                {running ? 'Pause' : 'Resume'}
+              </button>
+              <IconButton title="Restart workday" onClick={restart} disabled={editingOffice}><RotateCcw size={17} /></IconButton>
+              <span className="toolbar-divider" />
+              <div className="speed-set" aria-label="Simulation speed">
+                {[1, 2, 5].map(value => <button key={value} className={speed === value ? 'speed-active' : ''} aria-label={value + 'x speed'} aria-pressed={speed === value} onClick={() => setSpeed(value)}>{value}x</button>)}
+              </div>
+            </div>
+            <div className="display-controls">
+              <button className="display-button" aria-label="Name labels" title="Toggle name labels" aria-pressed={names} onClick={() => setNames(value => !value)}><span className="name-icon">Aa</span><span>Names</span></button>
+              <button className="display-button" aria-label="Activity indicators" title="Toggle activity indicators" aria-pressed={indicators} onClick={() => setIndicators(value => !value)}><ActivityIcon size={16} /><span>Activity</span></button>
+            </div>
+          </div>
+        </section>
+
+        {sidebar && <aside className="side-card" ref={sidebarRef} aria-label="Office directory and activity">
+          {editingOffice ? <OfficeEditor {...editor} /> : newDraft ? <AddEmployee person={newDraft} desks={openDesks} close={() => setNewDraft(null)} save={async person => {
+            if (!await save(person)) return false
+            selectPerson(person.id)
+            return true
+          }} /> : chosen ? <Profile key={chosen.id + ':' + chosen.desk} person={chosen} live={live} activity={simulation.displayActivity(live)}
+            desks={workstations.filter(desk => simulation.deskAvailable(desk.id, chosen.id))} save={save} canEdit={canEdit}
+            setStatus={status => saveWithNotice({ ...chosen, status })}
+            saveNote={note => saveWithNotice({ ...chosen, note })}
+            close={closeSelection} follow={follow === chosen.id} onFollow={toggleFollow} /> : <>
+            <div className="side-heading">
+              <span className="side-heading-icon"><Users size={19} /></span>
+              <div><h2>Office team</h2><p>{staff.length} employees</p></div>
+              <span className="present-pill"><i />{present} in office</span>
+            </div>
+            <div className="side-tabs" aria-label="Sidebar view">
+              <button className={tab === 'team' ? 'tab-active' : ''} aria-pressed={tab === 'team'} onClick={() => setTab('team')}><Users size={15} /> Directory</button>
+              <button className={tab === 'log' ? 'tab-active' : ''} aria-pressed={tab === 'log'} onClick={() => setTab('log')}><ActivityIcon size={15} /> Activity log</button>
+            </div>
+            {tab === 'team' ? <>
+              {canEdit && <div className="roster-actions">
+                <p>{openDesks.length ? 'Drag a person to an open cubicle.' : 'All workstations are assigned.'}</p>
+                <button className="secondary-button" disabled={!openDesks.length} onClick={beginAdd}><UserRoundPlus size={15} /> Add employee</button>
+              </div>}
+              <ul className="list-scroll roster">{staff.map((person, index) => <TeamRow key={person.id} person={person}
+                activity={simulation.displayActivity(simulation.people[index])} startDrag={startDrag} open={() => selectPerson(person.id)}
+                toggleLeave={canEdit && !person.employeeId ? () => saveWithNotice({ ...person, onLeave: !person.onLeave }) : undefined} />)}</ul>
+            </>
+              : <ul className="list-scroll event-list">{simulation.log.length ? simulation.log.map(event => <EventRow key={event.id} event={event} staff={staff} />) : <li className="empty-events">Activity appears as employees arrive.</li>}</ul>}
+          </>}
+        </aside>}
+      </div>
+      <footer className="footer"><span><span className="footer-dot" /> CIAS office</span>
+        <span className="footer-hours"><span>Work hours · {formatTime(day.workStart)}–{formatTime(day.workEnd)}</span>
+          <span>Lunch · {formatTime(day.lunchStart)}–{formatTime(day.lunchEnd)}</span></span></footer>
+    </div>
+    <div className="employee-ghost" ref={ghost} aria-hidden="true" hidden={!dragged}>
+      {dragged && <><Portrait person={dragged} /><strong>{dragged.name}</strong></>}
+    </div>
+  </div>
+}
+
+export default App
+
+

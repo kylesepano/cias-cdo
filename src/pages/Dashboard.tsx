@@ -31,7 +31,7 @@ export default function Dashboard({user}:{user:Profile}) {
     (_,index)=>weekStart.plus({days:index}))
   const stats=[
     {label:'Open tasks',value:open.length,detail:overdue.length ? overdue.length+' overdue' : dueSoon.length+' due within 7 days',icon:ClipboardList,to:'/tasks',className:'mint'},
-    {label:'Upcoming events',value:upcoming.length,detail:'In the displayed period',icon:CalendarDays,to:'/',className:'blue'},
+    {label:'Upcoming events',value:upcoming.length,detail:'In the displayed period',icon:CalendarDays,to:'/calendar',className:'blue'},
     {label:'Unread messages',value:(unread.data || []).reduce((sum,row)=>sum+row.unread,0),detail:'Across your conversations',icon:MessageSquare,to:'/messages',className:'violet'},
     {label:'My engagements',value:engagements.data?.length || 0,detail:'Audit workspaces',icon:FolderOpen,to:'/engagements',className:'sand'},
   ]
@@ -59,7 +59,7 @@ export default function Dashboard({user}:{user:Profile}) {
     </div>
     <ErrorText issue={events.error || exceptions.error || people.error || assigned.error || tasks.error || notices.error || unread.error || engagements.error || activity.error}/>
     <div className="dashboard-grid">
-      <Card title="Office schedule" description="Upcoming events in Philippine time" action={<Link className="text-link" to="/">Full calendar <ArrowRight size={14}/></Link>}>
+      <Card title="Office schedule" description="Upcoming events in Philippine time" action={<Link className="text-link" to="/calendar">Full calendar <ArrowRight size={14}/></Link>}>
         <div className="schedule-grid">
           <div className="mini-calendar">
             <div className="mini-head"><strong>{month.toFormat('MMMM yyyy')}</strong><div className="actions">

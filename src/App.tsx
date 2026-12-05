@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import type { Session } from '@supabase/supabase-js'
 import { useQuery,useQueryClient } from '@tanstack/react-query'
-import { ArrowRight, Bell, CalendarDays, ChevronDown, ClipboardList, Eye, EyeOff, FileChartColumn, FolderOpen, LayoutDashboard, LockKeyhole, LogOut, Megaphone, Menu, MessageSquare, Settings as SettingsIcon, Shield, Umbrella, UsersRound, X } from 'lucide-react'
+import { ArrowRight, Bell, Box, CalendarDays, ChevronDown, ClipboardList, Eye, EyeOff, FileChartColumn, FolderOpen, LayoutDashboard, LockKeyhole, LogOut, Megaphone, Menu, MessageSquare, Settings as SettingsIcon, Shield, Umbrella, UsersRound, X } from 'lucide-react'
 import { lazy,Suspense,useEffect,useRef,useState,type ReactNode } from 'react'
 import { useForm } from 'react-hook-form'
 import { Link,NavLink,Navigate,Route,Routes,useLocation } from 'react-router-dom'
@@ -10,6 +10,7 @@ import { account,can,configured,db,now,unwrap,useRows,type Alert,type Profile } 
 import { Avatar,Brand,Busy,Button,ErrorText,Field } from './ui/controls'
 
 const Dashboard=lazy(()=>import('./pages/Dashboard'))
+const OfficeSimulator=lazy(()=>import('./office-simulator/CiasOffice'))
 const Calendar=lazy(()=>import('./pages/Calendar'))
 const SignedOutCalendar=lazy(()=>import('./pages/SignedOutCalendar'))
 const Messages=lazy(()=>import('./pages/Messages'))
@@ -29,7 +30,8 @@ const identity=z.object({username:z.string().trim().toLowerCase().regex(/^[a-z0-
   password:z.string().min(1,'Enter your password.').max(128)})
 const nav = [
   {title:'WORKSPACE',items:[
-    {href:'/',label:'Calendar',icon:CalendarDays},{href:'/dashboard',label:'Dashboard',icon:LayoutDashboard},
+    {href:'/',label:'Office Simulator',icon:Box},{href:'/calendar',label:'Calendar',icon:CalendarDays},
+    {href:'/dashboard',label:'Dashboard',icon:LayoutDashboard},
     {href:'/tasks',label:'My Tasks',icon:ClipboardList},{href:'/engagements',label:'Audit Engagements',icon:FolderOpen},
   ]},
   {title:'OFFICE',items:[
@@ -73,7 +75,7 @@ export default function App() {
     <Button variant="ghost" className="auth-back" onClick={()=>void db.auth.signOut({scope:'local'})}>Back to sign-in</Button>
   </AuthLayout>
   return <Shell user={user}><Suspense fallback={<Busy/>}><Routes>
-    <Route index element={<Calendar user={user}/>}/><Route path="/calendar" element={<Navigate to="/" replace/>}/>
+    <Route index element={<OfficeSimulator user={user}/>}/><Route path="/calendar" element={<Calendar user={user}/>}/>
     <Route path="/dashboard" element={<Dashboard user={user}/>}/>
     <Route path="/tasks" element={<Tasks user={user}/>}/><Route path="/engagements" element={<Engagements user={user}/>}/>
     <Route path="/engagements/:id" element={<Workspace user={user}/>}/><Route path="/messages" element={<Messages user={user}/>}/>
@@ -202,7 +204,7 @@ function Shell({user,children}:{user:Profile;children:ReactNode}) {
           </div>
         </div>
       </header>
-      <main id="workspace-content" className="content">{children}</main>
+      <main id="workspace-content" className={path==='/' ? 'content office-content' : 'content'}>{children}</main>
     </div>
   </div>
 }
