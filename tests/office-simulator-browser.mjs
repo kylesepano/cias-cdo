@@ -196,6 +196,10 @@ try {
   await mobile.goto(new URL('/office-simulator?employee='+editor.id,mobile.url()).href)
   await mobile.getByRole('heading', { name: 'QA Office Editor ' + token }).waitFor()
   await assertFits(mobile)
+  await mobile.setViewportSize({ width: 667, height: 375 })
+  await assertFits(mobile)
+  assert.equal(await mobile.locator('.office-simulator .dashboard').evaluate(
+    element => getComputedStyle(element).gridTemplateColumns.split(' ').length), 2)
   assert.deepEqual(errors, [])
   console.log('Verified simulator import, approved leave, recurring holidays, overtime assignment, stale saves and mobile navigation.')
 } finally {

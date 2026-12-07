@@ -311,6 +311,10 @@ button, a { -webkit-tap-highlight-color: transparent; }
 @media (max-height: 530px) {
   .view-tools { --camera-button-size: 25px; }
   .view-hint { display: none; }
+  @container cias-office (min-width: 545px) and (max-width: 700px) {
+    .dashboard { grid-template-columns: minmax(0, 1fr) 225px; grid-template-rows: minmax(0, 1fr); }
+    .dashboard-wide { grid-template-columns: minmax(0, 1fr); }
+  }
 }
 .character-labels { position: absolute; z-index: 16; inset: 0; pointer-events: none; }
 .character-label { position: absolute; top: 0; left: 0; pointer-events: auto; visibility: hidden; touch-action: none; }
