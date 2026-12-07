@@ -271,6 +271,7 @@ a.record-row:hover,button.record-row:hover { background: #f2f8f6; }
   .calendar-card .fc-list-event-title,.calendar-card .fc-event-title { overflow-wrap: anywhere; }
 }
 .work-filters { margin-bottom: 17px; }
+.reviewer-picker { display: grid; gap: 6px; min-width: 0; align-content: end; }
 .leave-tabs { width: fit-content; flex-wrap: wrap; margin-bottom: 16px; }
 .leave-tabs .badge { min-width: 23px; padding-inline: 5px; justify-content: center; }
 .leave-heading { margin: 12px 0 3px; font-size: 1.04rem; font-weight: 750; }

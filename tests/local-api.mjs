@@ -90,6 +90,26 @@ test('Supabase Auth, direct API RLS, and persisted CIAS workflows',async t=>{
       await rpc(second.api, 'transition_task', { target: activity, next_status: 'in_progress' })
       const [updated] = await rpc(observer.api, 'project_activities', { project_id: project })
       assert.equal(updated.status, 'in_progress')
+      const reviewedActivity = await rpc(head.api, 'create_project_activity', {
+        data: { ...data, title: 'Review with a colleague', reviewer_id: outsider.id }, assignees: [member.id],
+      })
+      await rpc(member.api, 'transition_task', { target: reviewedActivity, next_status: 'in_progress' })
+      assert.ok((await member.api.rpc('transition_task', { target: reviewedActivity, next_status: 'completed' })).error)
+      await rpc(member.api, 'transition_task', { target: reviewedActivity, next_status: 'submitted', completed_date: '2026-10-09' })
+      await rpc(outsider.api, 'transition_task', { target: reviewedActivity, next_status: 'completed' })
+      assert.equal((await ok(rows(member.api, 'tasks').eq('id', reviewedActivity)))[0].reviewed_by, outsider.id)
+
+      const directActivity = await rpc(head.api, 'create_project_activity', {
+        data: { ...data, title: 'Complete without review', reviewer_id: null }, assignees: [member.id],
+      })
+      await rpc(member.api, 'transition_task', { target: directActivity, next_status: 'in_progress' })
+      assert.ok((await member.api.rpc('transition_task', { target: directActivity, next_status: 'submitted' })).error)
+      await rpc(member.api, 'transition_task', { target: directActivity, next_status: 'completed', completed_date: '2026-10-09' })
+      const [direct] = await ok(rows(member.api, 'tasks').eq('id', directActivity))
+      assert.equal(direct.reviewer_id, null)
+      assert.equal(direct.work_completed_on, '2026-10-09')
+      const report = await rpc(member.api, 'accomplishment_draft', { staff_id: member.id, from_date: '2026-10-09', to_date: '2026-10-09' })
+      assert.ok(report.some(row => row.task_title === 'Complete without review'))
     })
     let leave,engagement,task,event,chat,group
     await t.test('employees cannot publish office events, and calendar exceptions and RSVP persist',async()=>{

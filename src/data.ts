@@ -28,7 +28,7 @@ export interface Profile {
 export interface Person { id: string; full_name: string; designation: string; birth_month?: number; birth_day?: number }
 export interface Task {
   id: string; title: string; description: string; engagement_id: string | null; parent_id: string | null
-  reviewer_id: string; priority: string; status: string; starts_on: string | null; due_on: string | null
+  reviewer_id: string | null; priority: string; status: string; starts_on: string | null; due_on: string | null
   submitted_by: string | null; reviewed_by: string | null; work_completed_on: string | null; created_at: string
 }
 export interface Engagement {

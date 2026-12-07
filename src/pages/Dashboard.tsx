@@ -106,7 +106,7 @@ export default function Dashboard({user}:{user:Profile}) {
         {open.length ? <div className="record-list">{open.slice(0,5).map(item=><Link key={item.id} to={'/tasks?task='+item.id} className="record-row"><ListChecks size={18}/>
           <div><strong>{item.title}</strong><small>{item.due_on ? 'Due '+pretty(item.due_on) : 'No due date'}</small></div><Status status={item.status}/></Link>)}</div> : <Empty title="No open assignments"/>}
       </Card>
-      {can(user,'task:review') && <Card title="Pending reviews" action={<Link className="text-link" to="/tasks">Review queue <ArrowRight size={14}/></Link>}>
+      {(can(user,'task:review') || reviews.length>0) && <Card title="Pending reviews" action={<Link className="text-link" to="/tasks">Review queue <ArrowRight size={14}/></Link>}>
         {reviews.length ? <div className="record-list">{reviews.map(item=><Link key={item.id} to={'/tasks?task='+item.id} className="record-row"><ListChecks size={18}/><strong>{item.title}</strong><Status status={item.status}/></Link>)}</div> : <Empty title="No tasks awaiting review"/>}
       </Card>}
       <Card title="My engagements" action={<Link className="text-link" to="/engagements">View all <ArrowRight size={14}/></Link>}>

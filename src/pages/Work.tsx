@@ -132,18 +132,24 @@ export function TaskEditor({user,defaultEngagement,project,close}:{user:Profile;
   const [engagement,setEngagement]=useState(project?.id || defaultEngagement || '')
   const [assignees,setAssignees]=useState<string[]>([])
   const [reviewer,setReviewer]=useState(can(user,'task:review') ? user.id : '')
+  const [reviewerSearch,setReviewerSearch]=useState('')
   const people=useDirectory(), workspaces=useWorkspaces(), members=useMembers(engagement)
   const parents=useRows<Task>('tasks')
   const selectedProject=project || workspaces.data?.find(row=>row.id===engagement && row.kind==='project')
-  const projectManager=selectedProject?.kind==='project' && [selectedProject.creator_id,selectedProject.lead_id].includes(user.id)
-  const reviewers=useQuery({queryKey:['project-reviewers',engagement],enabled:!!selectedProject,
+  const isProjectActivity=selectedProject?.kind==='project'
+  const projectManager=isProjectActivity && [selectedProject.creator_id,selectedProject.lead_id].includes(user.id)
+  const reviewers=useQuery({queryKey:['project-reviewers',engagement],enabled:selectedProject?.kind==='audit',
     queryFn:()=>rpc<{id:string}[]>('project_reviewers',{project_id:engagement})})
   const peopleInSpace=(people.data || []).filter(person=>!engagement || projectManager || members.data?.some(member=>member.user_id===person.id))
-  const eligibleReviewers=selectedProject
+  const eligibleReviewers=isProjectActivity ? people.data || [] : selectedProject
     ? peopleInSpace.filter(person=>reviewers.data?.some(row=>row.id===person.id))
     : peopleInSpace
-  const create=useAction((input:Record<string,string>)=>rpc(selectedProject?.kind==='project' ? 'create_project_activity' : 'create_task',{data:{...input,engagement_id:engagement || null,parent_id:input.parent_id || null,
-    starts_on:input.starts_on || null,due_on:input.due_on || null},assignees}),workKeys,close)
+  const reviewerValue=isProjectActivity && reviewer==='none' ? reviewer :
+    !assignees.includes(reviewer) && eligibleReviewers.some(person=>person.id===reviewer) ? reviewer : ''
+  const reviewerOptions=isProjectActivity ? eligibleReviewers.filter(person=>person.id===reviewerValue ||
+    person.full_name.toLowerCase().includes(reviewerSearch.trim().toLowerCase())) : eligibleReviewers
+  const create=useAction((input:Record<string,string>)=>rpc(isProjectActivity ? 'create_project_activity' : 'create_task',{data:{...input,engagement_id:engagement || null,parent_id:input.parent_id || null,
+    reviewer_id:reviewerValue==='none' ? null : reviewerValue,starts_on:input.starts_on || null,due_on:input.due_on || null},assignees}),workKeys,close)
   return <Dialog title={project ? 'New activity' : 'New task'} close={close}><form className="form-grid" onSubmit={e=>{e.preventDefault();create.mutate(values(e.currentTarget))}}>
     <Field label={project ? 'Activity title' : 'Task title'} wide><input name="title" maxLength={160} required/></Field>
     {!project && <><Field label="Engagement"><select value={engagement} onChange={e=>{setEngagement(e.target.value);setAssignees([])}}>
@@ -152,21 +158,30 @@ export function TaskEditor({user,defaultEngagement,project,close}:{user:Profile;
       {parents.data?.filter(item=>item.engagement_id===(engagement || null)).map(item=><option key={item.id} value={item.id}>{item.title}</option>)}</select></Field></>}
     <Field label="Start date"><input name="starts_on" type="date"/></Field><Field label="Due date"><input name="due_on" type="date"/></Field>
     <Field label="Priority"><select name="priority" defaultValue="normal">{['low','normal','high','urgent'].map(item=><option key={item}>{item}</option>)}</select></Field>
-    <Field label="Independent reviewer"><select name="reviewer_id" required
-      value={!assignees.includes(reviewer) && eligibleReviewers.some(person=>person.id===reviewer) ? reviewer : ''}
-      onChange={event=>setReviewer(event.target.value)}>
-      <option value="" disabled>Choose a reviewer</option>{eligibleReviewers.map(person=><option key={person.id} disabled={assignees.includes(person.id)} value={person.id}>{person.full_name}</option>)}</select></Field>
+    <div className="reviewer-picker">
+      {isProjectActivity && <label className="search"><Search size={16}/>
+        <input type="search" aria-label="Search reviewers" placeholder="Search reviewers"
+          value={reviewerSearch} onChange={event=>setReviewerSearch(event.target.value)}/>
+      </label>}
+      <Field label="Independent reviewer"><select name="reviewer_id" aria-label="Independent reviewer" required
+        value={reviewerValue} onChange={event=>setReviewer(event.target.value)}>
+        <option value="" disabled>Choose a reviewer</option>
+        {isProjectActivity && <option value="none">No review required</option>}
+        {reviewerOptions.map(person=><option key={person.id} disabled={assignees.includes(person.id)} value={person.id}>{person.full_name}</option>)}
+      </select></Field>
+    </div>
     <Field label="Description" wide><textarea name="description" rows={3}/></Field>
     <StaffPicker label={project ? 'Assign employees' : 'Assignees'} people={peopleInSpace} selected={assignees} setSelected={setAssignees}/>
     {project && <p className="muted wide">{assignees.length} selected. {projectManager && selectedProject?.kind==='project' ? 'Assigned employees and reviewers join the project team.' : 'Choose one or more project members.'}</p>}
     <ErrorText issue={create.error || people.error || workspaces.error || members.error || parents.error || reviewers.error}/>
-    <div className="dialog-actions wide"><Button type="submit" variant="primary" disabled={create.isPending || !assignees.length}>{project ? 'Assign activity' : 'Assign task'}</Button></div>
+    <div className="dialog-actions wide"><Button type="submit" variant="primary" disabled={create.isPending || !assignees.length || !reviewerValue}>{project ? 'Assign activity' : 'Assign task'}</Button></div>
   </form></Dialog>
 }
 type Activity={id:number;task_id:string;actor_id:string;status:string;note:string|null;created_at:string}
 export function TaskDetails({user,id,close}:{user:Profile;id:string;close:()=>void}) {
   const query=useQuery({queryKey:['tasks','detail',id],queryFn:()=>unwrap<Task|null>(db.from('tasks').select('*').eq('id',id).maybeSingle())})
   const people=useDirectory(), names=(person?:string|null)=>people.data?.find(row=>row.id===person)?.full_name || 'Former employee'
+  const workspaces=useWorkspaces()
   const children=useQuery({queryKey:['tasks','children',id],queryFn:()=>unwrap<Task[]>(db.from('tasks').select('*').eq('parent_id',id).order('created_at'))})
   const assignees=useQuery({queryKey:['task_assignees',id],queryFn:()=>unwrap<{user_id:string}[]>(db.from('task_assignees').select('user_id').eq('task_id',id))})
   const comments=useQuery({queryKey:['task_comments',id],queryFn:()=>unwrap<{id:string;author_id:string;body:string;created_at:string}[]>(db.from('task_comments').select('*').eq('task_id',id).order('created_at').limit(500))})
@@ -175,18 +190,20 @@ export function TaskDetails({user,id,close}:{user:Profile;id:string;close:()=>vo
   const today=now().toISODate()!
   const [completedOn,setCompletedOn]=useState(today)
   const status=useAction((next:string)=>rpc('transition_task',{target:id,next_status:next,note_text:note || null,
-    completed_date:next==='submitted' ? completedOn : null}),workKeys,()=>setNote(''))
+    completed_date:next==='submitted' || (next==='completed' && query.data?.reviewer_id===null) ? completedOn : null}),workKeys,()=>setNote(''))
   const comment=useAction(()=>unwrap(db.from('task_comments').insert({task_id:id,body})),['task_comments'],()=>setBody(''))
   const task=query.data
   const assigned=assignees.data?.some(row=>row.user_id===user.id)
-  const review=task?.status==='submitted' && task.reviewer_id===user.id && can(user,'task:review')
+  const isProjectActivity=workspaces.data?.some(row=>row.id===task?.engagement_id && row.kind==='project')
+  const review=task?.status==='submitted' && task.reviewer_id===user.id && task.submitted_by!==user.id &&
+    (isProjectActivity || can(user,'task:review'))
   if (child) return <TaskDetails key={child} user={user} id={child} close={()=>setChild('')}/>
   return <Dialog title={task?.title || 'Task details'} close={close}><div className="stack">
     <ErrorText issue={query.error || assignees.error || comments.error || history.error || children.error || status.error || comment.error}/>
     {query.isPending ? <Busy/> : !task ? <Empty title="This task is unavailable"/> : <>
       <div className="actions"><Status status={task.status}/><span className="badge">{task.priority} priority</span>{task.due_on && <span className="inline muted"><CalendarDays size={16}/> Due {pretty(task.due_on)}</span>}</div>
       {task.description && <p className="preserve">{task.description}</p>}
-      <div className="task-people"><span><strong>Assignees</strong> {assignees.data?.map(row=>names(row.user_id)).join(', ') || '—'}</span><span><strong>Reviewer</strong> {names(task.reviewer_id)}</span>
+      <div className="task-people"><span><strong>Assignees</strong> {assignees.data?.map(row=>names(row.user_id)).join(', ') || '—'}</span><span><strong>Reviewer</strong> {task.reviewer_id ? names(task.reviewer_id) : 'No review required'}</span>
         {task.submitted_by && <span><strong>Submitted by</strong> {names(task.submitted_by)}</span>}
         {task.work_completed_on && <span><strong>Work completed</strong> {pretty(task.work_completed_on)}</span>}
         {task.reviewed_by && <span><strong>Reviewed by</strong> {names(task.reviewed_by)}</span>}</div>
@@ -198,7 +215,7 @@ export function TaskDetails({user,id,close}:{user:Profile;id:string;close:()=>vo
       <div className="actions">
         {assigned && ['todo','needs_revision'].includes(task.status) && <Button variant="primary" disabled={status.isPending} onClick={()=>status.mutate('in_progress')}>Start work</Button>}
         {assigned && task.status==='in_progress' && <Button variant="primary" disabled={status.isPending || !completedOn || completedOn>today || !!task.starts_on && completedOn<task.starts_on}
-          onClick={()=>status.mutate('submitted')}>Submit for review</Button>}
+          onClick={()=>status.mutate(task.reviewer_id ? 'submitted' : 'completed')}>{task.reviewer_id ? 'Submit for review' : 'Mark complete'}</Button>}
         {review && <><Button disabled={status.isPending} onClick={()=>status.mutate('needs_revision')}>Request revision</Button>
           <Button variant="primary" disabled={status.isPending} onClick={()=>status.mutate('completed')}>Approve completion</Button></>}
       </div>
