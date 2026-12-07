@@ -6,8 +6,9 @@ import { lazy,Suspense,useEffect,useRef,useState,type ReactNode } from 'react'
 import { useForm } from 'react-hook-form'
 import { Link,NavLink,Navigate,Route,Routes,useLocation } from 'react-router-dom'
 import { z } from 'zod'
-import { account,can,configured,db,now,unwrap,useRows,type Alert,type Profile } from './data'
+import { account,can,configured,db,now,rpc,unwrap,useAction,useRows,type Alert,type Profile } from './data'
 import { Avatar,Brand,Busy,Button,ErrorText,Field } from './ui/controls'
+import { NotificationList } from './ui/NotificationList'
 
 const Dashboard=lazy(()=>import('./pages/Dashboard'))
 const OfficeSimulator=lazy(()=>import('./office-simulator/CiasOffice'))
@@ -150,24 +151,38 @@ function Login() {
 }
 function Shell({user,children}:{user:Profile;children:ReactNode}) {
   const path=useLocation().pathname
-  const [drawer,setDrawer]=useState(false), [accountOpen,setAccountOpen]=useState(false)
+  const [drawer,setDrawer]=useState(false)
+  const [openPanel,setOpenPanel]=useState<'account'|'notifications'|null>(null)
   const drawerRef=useRef<HTMLDialogElement>(null)
   const shortcuts=useRef<HTMLDivElement>(null)
+  const notificationArea=useRef<HTMLDivElement>(null)
   const cache=useQueryClient()
   const alerts=useRows<Alert>('notifications','created_at',12)
+  const markRead=useAction(()=>rpc('mark_notifications'),['notifications'])
   const count=alerts.data?.filter(item=>!item.read_at).length || 0
+  const notificationsOpen=openPanel==='notifications'
+  const accountOpen=openPanel==='account'
   useEffect(()=>{
     const element=drawerRef.current
     if (drawer && element && !element.open) element.showModal()
     if (!drawer && element?.open) element.close()
   },[drawer])
   useEffect(()=>{
-    if (!accountOpen) return
-    const close=(event:MouseEvent)=>{if(event.target instanceof Node && !shortcuts.current?.contains(event.target)) setAccountOpen(false)}
-    const key=(event:KeyboardEvent)=>{if(event.key==='Escape') setAccountOpen(false)}
+    if (!openPanel) return
+    const panel=openPanel==='account' ? shortcuts : notificationArea
+    const close=(event:MouseEvent)=>{
+      if (event.target instanceof Node && !panel.current?.contains(event.target)) {
+        setOpenPanel(current=>current===openPanel ? null : current)
+      }
+    }
+    const key=(event:KeyboardEvent)=>{
+      if (event.key!=='Escape') return
+      if (panel.current?.contains(document.activeElement)) panel.current.querySelector('button')?.focus()
+      setOpenPanel(null)
+    }
     document.addEventListener('click',close); document.addEventListener('keydown',key)
     return ()=>{document.removeEventListener('click',close);document.removeEventListener('keydown',key)}
-  },[accountOpen])
+  },[openPanel])
   useEffect(()=>{
     const channel=db.channel('cias-notifications-'+user.id)
       .on('postgres_changes',{event:'INSERT',schema:'public',table:'notifications',filter:'recipient_id=eq.'+user.id},
@@ -200,11 +215,27 @@ function Shell({user,children}:{user:Profile;children:ReactNode}) {
           <span>Workspace</span><i>/</i><strong>{section}</strong></div>
         <div className="topbar-actions">
           <span className="topbar-clock"><span/>{now().toFormat('MMM d, yyyy')} · PHT</span>
-          <Button asChild size="icon" variant="ghost" className="notification-link"><Link to="/notifications" aria-label={count ? 'Notifications, '+count+' unread' : 'Notifications'}><Bell size={19}/>{count>0 && <i/>}</Link></Button>
+          <div ref={notificationArea}>
+            <Button size="icon" variant="ghost" className="notification-link"
+              aria-label={count ? 'Notifications, '+count+' unread' : 'Notifications'}
+              aria-expanded={notificationsOpen} aria-controls={notificationsOpen ? 'notification-popover' : undefined}
+              onClick={()=>setOpenPanel(notificationsOpen ? null : 'notifications')}><Bell size={19}/>{count>0 && <i/>}</Button>
+            {notificationsOpen && <section className="notification-popover" id="notification-popover" aria-labelledby="notification-popover-title">
+              <header className="notification-popover-heading">
+                <h2 id="notification-popover-title">Notifications</h2>
+                {count>0 && <Button size="small" variant="ghost" onClick={()=>markRead.mutate()} disabled={markRead.isPending}>Mark all as read</Button>}
+              </header>
+              <ErrorText issue={alerts.error || markRead.error}/>
+              <div className="notification-popover-feed">
+                <NotificationList items={alerts.data} loading={alerts.isPending} onOpen={()=>setOpenPanel(null)}/>
+              </div>
+              <Link className="notification-popover-footer" to="/notifications" onClick={()=>setOpenPanel(null)}>View all notifications <ArrowRight size={15}/></Link>
+            </section>}
+          </div>
           <div className="account-shortcuts" ref={shortcuts}>
-            <button type="button" className="account-toggle" aria-label="Account menu" aria-expanded={accountOpen} onClick={()=>setAccountOpen(!accountOpen)}><Avatar name={user.full_name}/><ChevronDown size={15}/></button>
+            <button type="button" className="account-toggle" aria-label="Account menu" aria-expanded={accountOpen} onClick={()=>setOpenPanel(accountOpen ? null : 'account')}><Avatar name={user.full_name}/><ChevronDown size={15}/></button>
             {accountOpen && <div className="account-menu"><strong>{user.full_name}</strong><small>@{user.username}</small>
-              <Link to="/settings" onClick={()=>setAccountOpen(false)}><SettingsIcon size={16}/> Settings</Link>
+              <Link to="/settings" onClick={()=>setOpenPanel(null)}><SettingsIcon size={16}/> Settings</Link>
               <button type="button" onClick={()=>void db.auth.signOut({scope:'local'})}><LogOut size={16}/> Sign out</button></div>}
           </div>
         </div>

@@ -1,9 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
-import { Bell, Check, Download, FileText, Pencil, Plus, Search } from 'lucide-react'
+import { Check, Download, FileText, Pencil, Plus, Search } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { account,can,capabilities,day,db,downloadCsv,now,pretty,rpc,unwrap,useAction,useDirectory,useRows,values,type Alert,type Notice,type Profile } from '../data'
 import { Avatar,Busy,Button,Card,Dialog,Empty,ErrorText,Field,PageTitle,Status } from '../ui/controls'
+import { NotificationList } from '../ui/NotificationList'
 import { useCategories } from '../calendar-data'
 import { periodLabel,type ApprovedTask,type ReportPeriod } from '../accomplishments'
 import AccomplishmentEditor from './AccomplishmentEditor'
@@ -59,13 +60,11 @@ export function Employees({user}:{user:Profile}) {
 export function Notifications() {
   const alerts=useRows<Alert>('notifications')
   const mark=useAction(()=>rpc('mark_notifications'),['notifications'])
-  return <><PageTitle title="Notifications" description="Invitations, approvals, assignments, and office updates.">
+  return <div className="notifications-page"><PageTitle title="Notifications" description="Invitations, approvals, assignments, and office updates.">
     <Button onClick={()=>mark.mutate()} disabled={mark.isPending || !alerts.data?.some(row=>!row.read_at)}><Check size={16}/> Mark all as read</Button>
-  </PageTitle><Card><ErrorText issue={alerts.error || mark.error}/>
-    {alerts.isPending ? <Busy/> : alerts.data?.length ? <div className="record-list">{alerts.data.map(item=><Link to={item.href} className="record-row" key={item.id}>
-      <span className="stat-icon mint"><Bell size={16}/></span><div><strong>{item.title}</strong><small>{pretty(item.created_at)}</small></div>
-      {!item.read_at && <span className="badge">Unread</span>}</Link>)}</div> : <Empty title="No notifications"/>}
-  </Card></>
+  </PageTitle><Card className="notification-card"><ErrorText issue={alerts.error || mark.error}/>
+    <NotificationList items={alerts.data} loading={alerts.isPending}/>
+  </Card></div>
 }
 
 type ReportRow = {kind:string;reference:string;record_date:string;status:string}
