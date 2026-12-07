@@ -302,6 +302,8 @@ a.record-row:hover,button.record-row:hover { background: #f2f8f6; }
 .reviewer-combobox [aria-disabled=true] { color: var(--muted); opacity: .65; }
 .leave-tabs { width: fit-content; flex-wrap: wrap; margin-bottom: 16px; }
 .leave-tabs .badge { min-width: 23px; padding-inline: 5px; justify-content: center; }
+.leave-status-tabs { flex-wrap: wrap; margin-bottom: 12px; }
+.leave-cancellation-notice { margin-bottom: 12px; color: var(--teal-dark); font-size: .85rem; }
 .leave-heading { margin: 12px 0 3px; font-size: 1.04rem; font-weight: 750; }
 .leave-caption { margin-bottom: 12px; }
 .leave-balance-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,150px),1fr)); gap: 12px; margin-bottom: 18px; }

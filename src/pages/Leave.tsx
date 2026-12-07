@@ -12,6 +12,9 @@ type RequestEditor = { request?: LeaveRequest; forEmployee?: boolean }
 type LeaveTypeEditor = { type?: LeaveType }
 type BalanceEditor = { employee: string; type: LeaveType; minutes: number; remove?: boolean }
 const views = [['mine', 'My leave'], ['review', 'Review requests'], ['credits', 'Manage credits'], ['types', 'Leave types']] as const
+const requestStatuses = [
+  ['all', 'All'], ['pending', 'Pending'], ['approved', 'Approved'], ['declined', 'Denied'], ['cancelled', 'Cancelled'],
+] as const
 
 function RequestForm({ user, editor, people, types, close }: {
   user: Profile; editor: RequestEditor; people: Person[]; types: LeaveType[]; close: () => void
@@ -127,7 +130,9 @@ export default function Leave({ user }: { user: Profile }) {
   const requestedView = params.get('view')
   const view = canReview && views.some(([id]) => id === requestedView) ? requestedView : 'mine'
   const requestId = params.get('request')
-  const [filter, setFilter] = useState('pending')
+  const selectedStatus = requestStatuses.find(([id]) => id === params.get('status')) ??
+    (view === 'review' ? requestStatuses[1] : requestStatuses[0])
+  const [filter, filterLabel] = selectedStatus
   const [employee, setEmployee] = useState(user.id)
   const [editing, setEditing] = useState<RequestEditor | null>(null)
   const [balanceEditor, setBalanceEditor] = useState<BalanceEditor | null>(null)
@@ -141,7 +146,7 @@ export default function Leave({ user }: { user: Profile }) {
       const query = db.from('leave_requests').select('*').order('created_at', { ascending: false }).order('id')
       if (view === 'mine') query.eq('requester_id', user.id)
       if (requestId) query.eq('id', requestId)
-      else if (view === 'review' && filter) query.eq('status', filter)
+      else if (filter !== 'all') query.eq('status', filter)
       return query.range(start, end)
     }),
     refetchInterval: 30_000,
@@ -177,11 +182,12 @@ export default function Leave({ user }: { user: Profile }) {
       </div>}
     </>}
     {(view === 'mine' || view === 'review') && <Card title={requestId ? 'Leave request' : view === 'review' ? 'Leave requests' : 'My requests'}
-      action={requestId ? <Button size="small" onClick={() => setParams(view === 'review' ? { view } : {})}>Show all requests</Button> :
-        view === 'review' ? <select aria-label="Request status" value={filter} onChange={event => setFilter(event.target.value)}>
-        <option value="pending">Pending</option><option value="">All requests</option><option value="approved">Approved</option>
-        <option value="declined">Denied</option><option value="cancelled">Cancelled</option>
-      </select> : undefined}>
+      action={requestId ? <Button size="small" onClick={() => setParams(view === 'review' ? { view, status: 'all' } : {})}>Show all requests</Button> : undefined}>
+      {!requestId && <nav className="segmented leave-status-tabs" aria-label="Leave request status">
+        {requestStatuses.map(([id, label]) => <button type="button" aria-pressed={id === filter} key={id}
+          onClick={() => setParams(view === 'review' ? { view, status: id } : { status: id })}>{label}</button>)}
+      </nav>}
+      {cancelRequest.isSuccess && <p className="leave-cancellation-notice" role="status">Leave cancelled.</p>}
       <ErrorText issue={requests.error || decide.error}/>
       {requests.isPending ? <Busy/> : requests.data?.length ? <div className="record-list">{requests.data.map(request => {
         const name = request.requester_id === user.id ? user.full_name :
@@ -204,11 +210,12 @@ export default function Leave({ user }: { user: Profile }) {
             </>}
             {view === 'review' && editable && !(request.status === 'approved' && request.requester_id === user.id) &&
               <Button size="small" variant="ghost" onClick={() => setEditing({ request })}>Edit</Button>}
-            {editable && (view === 'review' || request.status === 'pending') &&
-              <Button size="small" variant="ghost" onClick={() => { cancelRequest.reset(); setCancel(request) }}>Cancel request</Button>}
+            {editable && <Button size="small" variant="ghost" disabled={cancelRequest.isPending}
+              onClick={() => { cancelRequest.reset(); setCancel(request) }}>Cancel request</Button>}
           </div>
         </div>
-      })}</div> : <Empty title={requestId ? 'Leave request unavailable' : view === 'review' && filter === 'pending' ? 'No pending requests' : 'No leave requests'}/>}
+      })}</div> : <Empty title={requestId ? 'Leave request unavailable' :
+        filter === 'all' ? 'No leave requests' : 'No '+filterLabel.toLowerCase()+' requests'}/>}
     </Card>}
     {view === 'credits' && <Card title="Employee credits" action={<select aria-label="Employee for leave credits" value={employee}
       onChange={event => setEmployee(event.target.value)}>{directory.map(person => <option value={person.id} key={person.id}>{person.full_name}</option>)}</select>}>
@@ -236,10 +243,15 @@ export default function Leave({ user }: { user: Profile }) {
     {balanceEditor && <BalanceForm editor={balanceEditor} close={() => setBalanceEditor(null)}/>}
     {typeEditor && <TypeForm editor={typeEditor} close={() => setTypeEditor(null)}/>}
     {cancel && <Dialog title="Cancel leave request" close={() => setCancel(null)}><div className="stack">
-      <p>Any reserved or used credit for this request will be returned.</p>
+      <p><strong>{pretty(cancel.starts_on)}{cancel.starts_on !== cancel.ends_on && ' – '+pretty(cancel.ends_on)}</strong></p>
+      {cancel.credit_minutes != null && <p>{hoursLabel(cancel.credit_minutes)} will be returned to the leave balance.</p>}
+      {cancel.status === 'approved' && <p>The approved leave will be removed from the office calendar.</p>}
       <ErrorText issue={cancelRequest.error}/>
-      <div className="dialog-actions"><Button variant="danger" disabled={cancelRequest.isPending}
-        onClick={() => cancelRequest.mutate(cancel.id)}>Confirm cancellation</Button></div>
+      <div className="dialog-actions">
+        <Button disabled={cancelRequest.isPending} onClick={() => setCancel(null)}>Keep request</Button>
+        <Button variant="danger" disabled={cancelRequest.isPending}
+          onClick={() => cancelRequest.mutate(cancel.id)}>Confirm cancellation</Button>
+      </div>
     </div></Dialog>}
   </>
 }

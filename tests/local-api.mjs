@@ -196,9 +196,32 @@ test('Supabase Auth, direct API RLS, and persisted CIAS workflows',async t=>{
         const block=(await ok(rows(outsider.api,'calendar_events').eq('id',detail.calendar_event_id)))[0]
         assert.equal(block.all_day,false)
         assert.equal(Date.parse(block.ends_at)-Date.parse(block.starts_at),90*60_000)
-        await rpc(head.api,'cancel_leave_request',{target:approved})
+        const simulatorLeaveCount=()=>Number(sql(`begin;
+          insert into public.office_simulator(id,version,data)
+            values(1,1,jsonb_build_object('staff',jsonb_build_array(jsonb_build_object('employeeId','${member.id}'))))
+            on conflict(id) do update set data=excluded.data;
+          set local role authenticated;
+          set local request.jwt.claims='${JSON.stringify({
+            sub:outsider.id, session_id:JSON.parse(Buffer.from(outsider.token.split('.')[1],'base64url')).session_id,
+          })}';
+          select count(*) from public.office_simulator_leave_windows('${request.first_day}') where employee_id=${uid(member.id)};
+          rollback;`).trim())
+        assert.equal(simulatorLeaveCount(),1)
+        assert.ok((await outsider.api.rpc('cancel_leave_request',{target:approved})).error)
+        const cancellations=await Promise.all([
+          member.api.rpc('cancel_leave_request',{target:approved}),
+          member.api.rpc('cancel_leave_request',{target:approved}),
+        ])
+        assert.equal(cancellations.filter(result=>!result.error).length,1)
+        assert.equal((await ok(rows(member.api,'leave_requests').eq('id',approved)))[0].status,'cancelled')
         assert.equal(await balance(),120)
         assert.equal((await ok(rows(outsider.api,'calendar_events').eq('id',detail.calendar_event_id))).length,0)
+        assert.equal(simulatorLeaveCount(),0)
+        const managed=await rpc(member.api,'save_leave_request',request)
+        await rpc(head.api,'review_leave',{target:managed,approve:true})
+        await rpc(head.api,'cancel_leave_request',{target:managed})
+        await expectNotification(member.api,'Leave cancelled','/leave?request='+managed)
+        assert.equal(await balance(),120)
         await rpc(head.api,'save_leave_type',{target:type,label:prefix+' Wellness',enabled:false})
         assert.ok((await member.api.rpc('save_leave_request',request)).error)
       } finally {
