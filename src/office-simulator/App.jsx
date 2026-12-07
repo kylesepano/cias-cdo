@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react'
 import {
   Activity as ActivityIcon, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Box, Clock3, Focus, Layers3, Minus, Moon, Mouse, PanelRight, Pause, Play, Plus, RotateCcw, Sun,
-  Lock, PencilRuler, ScanLine, UserRoundPlus, Users, X,
+  Lock, PencilRuler, ScanLine, Settings2, UserRoundPlus, Users, X,
 } from 'lucide-react'
+import { Dialog } from '../ui/controls'
 import { day, isLunch } from './data/employees.js'
 import { newEmployee } from './data/roster.js'
 import { restoreOffice } from './data/ciasOffice.js'
@@ -53,14 +54,13 @@ function IconButton({ title, onClick, children, pressed, className = '', shortcu
     aria-keyshortcuts={shortcut} onClick={onClick} disabled={disabled}>{children}</button>
 }
 
-function App({ data, canEdit, saveShared, approvedLeave, attendance, attendanceReady, initialPreviewTime, linkedEmployee, controls }) {
+function App({ data, canEdit, saveShared, approvedLeave, attendance, attendanceReady, initialPreviewTime, linkedEmployee, controls, settingsTitle }) {
   const [darkMode, toggleTheme] = useDisplayTheme()
   const [startingOffice] = useState(() => restoreOffice(data))
   const [staff, setStaff] = useState(startingOffice.staff)
   const [officeState, setOfficeState] = useState(startingOffice.office)
   const [defaultDesign, setDefaultDesign] = useState(startingOffice.defaultDesign)
   const rootRef = useRef(null)
-  const sidebarRef = useRef(null)
   const viewportRef = useRef(null)
   const picker = useRef(null)
   const simulationRef = useRef(null)
@@ -88,7 +88,10 @@ function App({ data, canEdit, saveShared, approvedLeave, attendance, attendanceR
   const [speed, setSpeed] = useState(1)
   const [selection, setSelection] = useState(null)
   const [follow, setFollow] = useState(null)
-  const [sidebar, setSidebar] = useState(true)
+  const [panelSpace, setPanelSpace] = useState({ narrow: true, tall: false })
+  const [sidebarPreference, setSidebar] = useState(null)
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const sidebar = sidebarPreference ?? (!panelSpace.narrow || panelSpace.tall)
   const [tab, setTab] = useState('team')
   const [names, setNames] = useState(true)
   const [indicators, setIndicators] = useState(true)
@@ -121,17 +124,25 @@ function App({ data, canEdit, saveShared, approvedLeave, attendance, attendanceR
   const inspect = selection?.kind === 'object' ? selection : null
   const progress = (time - day.start) / (day.end - day.start) * 100
 
-  useEffect(() => {
-    if (chosen && sidebar && rootRef.current?.clientWidth <= 760) {
-      sidebarRef.current?.scrollIntoView({ block: 'start' })
+  useLayoutEffect(() => {
+    const root = rootRef.current
+    const update = () => {
+      const narrow = root.parentElement.clientWidth <= 700
+      const tall = root.clientHeight >= 620
+      setPanelSpace(previous => previous.narrow === narrow && previous.tall === tall ? previous : { narrow, tall })
     }
-  }, [chosen?.id, sidebar])
+    const observer = new ResizeObserver(update)
+    update()
+    observer.observe(root)
+    return () => observer.disconnect()
+  }, [])
 
   const toggleFollow = () => {
     const next = follow ? null : chosen.id
     setFollow(next)
-    if (next && rootRef.current?.clientWidth <= 760) {
-      viewportRef.current?.scrollIntoView({ block: 'start' })
+    if (next && panelSpace.narrow) {
+      setSidebar(false)
+      viewportRef.current?.focus({ preventScroll: true })
     }
   }
 
@@ -207,7 +218,7 @@ function App({ data, canEdit, saveShared, approvedLeave, attendance, attendanceR
   }
 
   const simulationKeydown = event => {
-    if (editingOffice || event.code !== 'Space' || event.repeat ||
+    if (editingOffice || settingsOpen || event.code !== 'Space' || event.repeat ||
         event.target.closest('input, select, textarea, button, summary, [contenteditable]')) return
     event.preventDefault()
     toggleRunning()
@@ -263,56 +274,57 @@ function App({ data, canEdit, saveShared, approvedLeave, attendance, attendanceR
     editor.begin()
   }
 
-  useEffect(() => {
-    if (editingOffice && rootRef.current?.clientWidth <= 760) {
-      sidebarRef.current?.scrollIntoView({ block: 'start' })
-    }
-  }, [editingOffice])
-
   return <div ref={rootRef} className="office-simulator" data-theme={darkMode ? 'dark' : 'light'} onKeyDown={simulationKeydown}>
     <header className="office-topbar">
       <div className="app-width topbar-inner">
-        <div className="office-brand"><span className="office-brand-mark"><Box size={23} strokeWidth={1.65} /></span><strong>Office Simulator</strong></div>
+        <div className="office-brand">
+          <span className="office-brand-mark" aria-hidden="true"><Box size={19} strokeWidth={1.65} /></span>
+          <h1>Office Simulator</h1>
+        </div>
+        <div className="office-clock">
+          <Clock3 size={17} aria-hidden="true"/>
+          <div><span>{lunchBreak ? 'Lunch break' : 'Office time'} · Day {simulation.dayNumber}</span><strong>{formatTime(time)}</strong></div>
+        </div>
         <div className="header-actions">
-          <span className="live-pill"><i className={running && attendanceReady && !editingOffice ? 'pulse-dot' : 'pause-dot'} />
-            {editingOffice ? 'Layout editing' : running && attendanceReady ? 'Simulation live' : 'Simulation paused'}</span>
+          {controls && <button type="button" className="secondary-button office-settings-button" aria-label={settingsTitle}
+            title={settingsTitle} onClick={() => setSettingsOpen(true)} disabled={editingOffice || Boolean(newDraft)}>
+            <Settings2 size={16} aria-hidden="true"/><span>{settingsTitle}</span>
+          </button>}
           {canEdit && <button type="button" className="secondary-button edit-office-button" onClick={beginEditor} disabled={editingOffice || Boolean(meeting)} aria-label="Edit office"><PencilRuler size={16} /><span>Edit office</span></button>}
-          <span className="header-divider" />
           <IconButton title="Dark mode" onClick={toggleTheme} pressed={darkMode}>{darkMode ? <Sun size={19} /> : <Moon size={19} />}</IconButton>
-          <IconButton title={sidebar ? 'Hide sidebar' : 'Show sidebar'} onClick={() => setSidebar(value => !value)} pressed={sidebar}
+          <IconButton title={sidebar ? 'Hide sidebar' : 'Show sidebar'} onClick={() => setSidebar(!sidebar)} pressed={sidebar}
             disabled={editingOffice}><PanelRight size={19} /></IconButton>
         </div>
       </div>
     </header>
 
-    <div className="app-width">
-      {!editingOffice && !newDraft && controls}
-      <div className="page-heading">
-        <h1>Office Simulator</h1>
-        <div className="clock-card"><span className="clock-icon"><Clock3 size={21} strokeWidth={1.9} /></span><div><span>{lunchBreak ? 'LUNCH BREAK' : 'OFFICE TIME'} · DAY {simulation.dayNumber}</span><strong>{formatTime(time)}</strong></div></div>
-      </div>
-      {attendance && !editingOffice && !meeting && <form className="office-preview" onSubmit={event => {
-        event.preventDefault()
-        const [hours, minutes] = previewTime.split(':').map(Number)
-        if (!Number.isInteger(hours) || !Number.isInteger(minutes)) return
-        simulation.seek(hours * 60 + minutes)
-        setRunning(false)
-        refresh()
-      }}>
-        <label>Preview time <input type="time" required value={previewTime} onChange={event => setPreviewTime(event.target.value)} /></label>
-        <button type="submit" className="secondary-button">Go to time</button>
-      </form>}
-      <div className="office-meeting">
-        <button type="button" className="secondary-button" onClick={toggleMeeting}
-          disabled={editingOffice || !attendanceReady || (meeting ? meeting.phase === 'ending' : !present)}>
-          <Users size={16} /> {meeting ? 'End meeting' : 'Call meeting'}
-        </button>
-        {meeting && <span role="status">{meeting.phase === 'ending' ? 'Returning meeting chairs…' :
-          meeting.phase === 'active' ? 'Meeting in progress' : 'Setting up the meeting'}{meeting.phase !== 'ending' &&
-          ` · ${seated} of ${meeting.participants.size} seated`}</span>}
+    <div className="app-width office-stage">
+      <div className="office-command-bar">
+        <span className="live-pill"><i className={running && attendanceReady && !editingOffice ? 'pulse-dot' : 'pause-dot'} />
+          {editingOffice ? 'Editing' : running && attendanceReady ? 'Live' : 'Paused'}</span>
+        {attendance && !editingOffice && !meeting && <form className="office-preview" onSubmit={event => {
+          event.preventDefault()
+          const [hours, minutes] = previewTime.split(':').map(Number)
+          if (!Number.isInteger(hours) || !Number.isInteger(minutes)) return
+          simulation.seek(hours * 60 + minutes)
+          setRunning(false)
+          refresh()
+        }}>
+          <label>Preview time <input type="time" required value={previewTime} onChange={event => setPreviewTime(event.target.value)} /></label>
+          <button type="submit" className="secondary-button">Go to time</button>
+        </form>}
+        <div className="office-meeting">
+          <button type="button" className="secondary-button" onClick={toggleMeeting}
+            disabled={editingOffice || !attendanceReady || (meeting ? meeting.phase === 'ending' : !present)}>
+            <Users size={16} /> {meeting ? 'End meeting' : 'Call meeting'}
+          </button>
+          {meeting && <span role="status">{meeting.phase === 'ending' ? 'Returning meeting chairs…' :
+            meeting.phase === 'active' ? 'Meeting in progress' : 'Setting up the meeting'}{meeting.phase !== 'ending' &&
+            ` · ${seated} of ${meeting.participants.size} seated`}</span>}
+        </div>
       </div>
 
-      <div className={'dashboard ' + (!sidebar ? 'dashboard-wide' : '')}>
+      <div className={'dashboard ' + (sidebar ? '' : 'dashboard-wide')}>
         <section className="scene-card" aria-label="Interactive 3D office">
           <div className={'viewport' + (editor.placing ? ' viewport-placing' : '') + (editor.dragging ? ' viewport-moving' : '')}
             ref={viewportRef} tabIndex={0} role="group" aria-label="Office camera view" onKeyDown={cameraKeydown}
@@ -369,7 +381,7 @@ function App({ data, canEdit, saveShared, approvedLeave, attendance, attendanceR
           </div>
         </section>
 
-        {sidebar && <aside className="side-card" ref={sidebarRef} aria-label="Office directory and activity">
+        {sidebar && <aside className="side-card" aria-label="Office directory and activity">
           {editingOffice ? <OfficeEditor {...editor} /> : newDraft ? <AddEmployee person={newDraft} desks={openDesks} close={() => setNewDraft(null)} save={async person => {
             if (!await save(person)) return false
             selectPerson(person.id)
@@ -401,10 +413,14 @@ function App({ data, canEdit, saveShared, approvedLeave, attendance, attendanceR
           </>}
         </aside>}
       </div>
-      <footer className="footer"><span><span className="footer-dot" /> CIAS office</span>
-        <span className="footer-hours"><span>Work hours · {formatTime(day.workStart)}–{formatTime(day.workEnd)}</span>
-          <span>Lunch · {formatTime(day.lunchStart)}–{formatTime(day.lunchEnd)}</span></span></footer>
     </div>
+    {settingsOpen && <Dialog title={settingsTitle} close={() => setSettingsOpen(false)}>
+      {controls(() => setSettingsOpen(false))}
+      <div className="office-hours"><Clock3 size={15} aria-hidden="true" />
+        <span>Work hours {formatTime(day.workStart)}–{formatTime(day.workEnd)}</span>
+        <span>Lunch {formatTime(day.lunchStart)}–{formatTime(day.lunchEnd)}</span>
+      </div>
+    </Dialog>}
     <div className="employee-ghost" ref={ghost} aria-hidden="true" hidden={!dragged}>
       {dragged && <><Portrait person={dragged} /><strong>{dragged.name}</strong></>}
     </div>

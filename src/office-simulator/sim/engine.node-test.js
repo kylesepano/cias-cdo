@@ -13,6 +13,12 @@ function advanceUntil(sim, condition, maxSteps = 20000) {
   assert.ok(condition(), 'Simulation did not reach the expected state')
 }
 
+test('previewing an exact minute displays that minute', () => {
+  const sim = new OfficeSimulation([])
+  sim.seek(600)
+  assert.equal(formatTime(sim.minute), '10:00 AM')
+})
+
 test('cubicle chairs are approached through the opening shown in the floor plan', () => {
   const cubicles = workstations.filter(desk => desk.opening)
   assert.deepEqual(cubicles.map(desk => desk.opening), [

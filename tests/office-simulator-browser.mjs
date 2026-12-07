@@ -50,6 +50,14 @@ async function open(person, viewport) {
   return page
 }
 
+const openSettings = page => page.getByRole('button', { name: 'Office settings' }).click()
+const closeSettings = page => page.getByRole('dialog', { name: 'Office settings' }).getByRole('button', { name: 'Close', exact: true }).click()
+const assertFits = async page => {
+  assert.equal(await page.evaluate(() => document.documentElement.scrollHeight > innerHeight), false)
+  const toolbar = await page.locator('.sim-toolbar').boundingBox()
+  assert.ok(toolbar && toolbar.y + toolbar.height <= page.viewportSize().height)
+}
+
 try {
   const editor = await provision('admin', 'QA Office Editor ' + token, ['calendar:manage'])
   const employee = await provision('staff', 'QA Office Member ' + token)
@@ -81,6 +89,8 @@ try {
   })
   const desktop = await open(editor, { width: 1440, height: 960 })
   await desktop.locator('.office-simulator canvas').waitFor({ state: 'visible' })
+  await assertFits(desktop)
+  await desktop.getByRole('button', { name: 'Set up office' }).click()
   await desktop.getByLabel('Office export').setInputFiles({
     name: 'office.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(exportData)),
   })
@@ -98,10 +108,11 @@ try {
   const denied = await staffClient.rpc('save_office_simulator', { expected_version: 1, office_data: initial.data })
   assert.equal(denied.error?.code, '42501')
 
+  await openSettings(desktop)
   await desktop.getByText('Employee links (1 to review)').click()
   await desktop.getByLabel(imported.name, { exact: false }).filter({ visible: true }).first().selectOption(employee.id)
   await desktop.getByRole('button', { name: 'Save employee links' }).click()
-  await desktop.getByText('Employee links (0 to review)').waitFor()
+  await desktop.getByRole('dialog', { name: 'Office settings' }).waitFor({ state: 'hidden' })
   const linked = await readOffice()
   assert.deepEqual(linked.data.staff[0], { ...imported, employeeId: employee.id })
   assert.deepEqual(await read(staffClient.rpc('office_simulator_leave', { office_date: date })), [employee.id])
@@ -118,7 +129,7 @@ try {
   await desktop.getByText('Someone saved a newer office.', { exact: false }).waitFor()
   assert.deepEqual(await readOffice(), { version: newerVersion, data: newer })
   await desktop.getByRole('button', { name: 'Reload shared office' }).click()
-  await desktop.getByText('Employee links (0 to review)').waitFor()
+  await desktop.getByText('Someone saved a newer office.', { exact: false }).waitFor({ state: 'hidden' })
 
   await desktop.getByRole('button', { name: 'Edit office' }).click()
   await desktop.getByRole('button', { name: 'Appearance', exact: true }).click()
@@ -129,6 +140,7 @@ try {
   assert.equal(edited.data.design.theme, 'slate')
   assert.equal(edited.version, newerVersion + 1)
 
+  await openSettings(desktop)
   await desktop.getByLabel('Attendance date').fill(date)
   await desktop.getByText('Holiday · ' + holidays[0].title, { exact: true }).waitFor()
   await desktop.getByText('Overtime (0)', { exact: true }).click()
@@ -137,6 +149,8 @@ try {
   await desktop.getByLabel('Overtime ends').fill('12:00')
   await desktop.getByRole('button', { name: 'Save overtime' }).click()
   await desktop.getByText('Overtime (1)', { exact: true }).waitFor()
+  await closeSettings(desktop)
+  await assertFits(desktop)
   assert.deepEqual(await read(staffClient.from('office_overtime').select('employee_id,start_minute,end_minute').eq('work_date', date)), [
     { employee_id: editor.id, start_minute: 600, end_minute: 720 },
   ])
@@ -146,10 +160,15 @@ try {
   await desktop.close()
 
   const mobile = await open(employee, { width: 390, height: 844 })
+  await assertFits(mobile)
+  await openSettings(mobile)
   await mobile.getByLabel('Attendance date').fill(date)
   await mobile.getByText('Holiday · ' + holidays[0].title, { exact: true }).waitFor()
+  await closeSettings(mobile)
   await mobile.getByLabel('Preview time').fill('11:00')
   await mobile.getByRole('button', { name: 'Go to time' }).click()
+  const showSidebar = mobile.getByRole('button', { name: 'Show sidebar' })
+  if (await showSidebar.isVisible()) await showSidebar.click()
   await mobile.getByText('1 in office', { exact: true }).waitFor()
   await mobile.locator('.team-row').filter({ hasText: 'QA Office Editor ' + token }).getByTitle('Working overtime').waitFor()
   await mobile.getByRole('button', { name: new RegExp(imported.name) }).click()
@@ -160,6 +179,7 @@ try {
   assert.equal(await mobile.locator('.office-simulator').getAttribute('data-theme'), 'dark')
   assert.equal(await mobile.locator('html').getAttribute('data-theme'), null)
   assert.equal(await mobile.evaluate(() => document.documentElement.scrollWidth > innerWidth), false)
+  await assertFits(mobile)
   assert.equal(await mobile.locator('.office-simulator .dashboard').evaluate(
     element => getComputedStyle(element).gridTemplateColumns.split(' ').length), 1)
   const navigation = mobile.getByRole('button', { name: 'Open navigation' })
@@ -169,11 +189,13 @@ try {
     await mobile.waitForURL(url => url.pathname === route)
   }
   await mobile.getByRole('heading', { name: 'Office Simulator', exact: true }).waitFor()
+  await openSettings(mobile)
   await mobile.getByRole('link', { name: 'My avatar' }).click()
   await mobile.waitForURL(url => url.searchParams.get('employee') === 'me')
   await mobile.getByRole('heading', { name: imported.name }).waitFor()
   await mobile.goto(new URL('/office-simulator?employee='+editor.id,mobile.url()).href)
   await mobile.getByRole('heading', { name: 'QA Office Editor ' + token }).waitFor()
+  await assertFits(mobile)
   assert.deepEqual(errors, [])
   console.log('Verified simulator import, approved leave, recurring holidays, overtime assignment, stale saves and mobile navigation.')
 } finally {

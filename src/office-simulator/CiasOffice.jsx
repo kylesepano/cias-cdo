@@ -180,10 +180,10 @@ export default function CiasOffice({ user }) {
   // Freeze the first result before mounting the editor.
   if (snapshot === undefined && shared !== undefined) setSnapshot(shared)
 
-  const controls = <div className="office-controls">
+  const controls = close => <div className="office-controls">
     {shared ? <>
       {shared.data.staff.some(person => person.employeeId === user.id) && linkedEmployee !== user.id &&
-        <Button asChild size="small"><Link to="?employee=me">My avatar</Link></Button>}
+        <Button asChild size="small"><Link to="?employee=me" onClick={close}>My avatar</Link></Button>}
       {linkedEmployee && !shared.data.staff.some(person => person.employeeId === linkedEmployee) &&
         <span role="status">This employee has no linked avatar.</span>}
       <label className="office-date">Attendance date <input type="date" value={officeDate}
@@ -218,6 +218,6 @@ export default function CiasOffice({ user }) {
     <Simulator key={instance} data={shared?.data ?? starterOffice} canEdit={canManage && Boolean(shared)}
       saveShared={save} approvedLeave={leave.data} attendance={shared && attendanceReady ? attendance : null}
       attendanceReady={!shared || attendanceReady} initialPreviewTime={now().toFormat('HH:mm')}
-      linkedEmployee={linkedEmployee} controls={controls} />
+      linkedEmployee={linkedEmployee} controls={controls} settingsTitle={shared ? 'Office settings' : 'Set up office'} />
   </div>
 }

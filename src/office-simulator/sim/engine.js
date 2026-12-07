@@ -74,6 +74,9 @@ export class OfficeSimulation {
     for (let remaining = minute / day.minutesPerSecond; remaining > 0; remaining -= .1) {
       this.step(Math.min(.1, remaining))
     }
+    if (minute < day.end && this.minute < minute) {
+      this.step((minute - this.minute) / day.minutesPerSecond)
+    }
   }
 
   get lightsOff() {
