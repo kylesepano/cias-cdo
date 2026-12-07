@@ -48,12 +48,13 @@ export function Dialog({title,children,close}:{title:string;children:ReactNode;c
     <div className="dialog-inner"><div className="dialog-head"><h2 id={id}>{title}</h2><Button size="icon" variant="ghost" aria-label="Close" onClick={close}><X size={19} /></Button></div>{children}</div>
   </dialog>
 }
-export function StaffPicker({people,selected,setSelected,label='Personnel'}:{people:Person[];selected:string[];setSelected:(next:string[])=>void;label?:string}) {
+export function StaffPicker({people,selected,setSelected,label='Personnel',requiredIds=[]}:{people:Person[];selected:string[];setSelected:(next:string[])=>void;label?:string;requiredIds?:string[]}) {
   const [search,setSearch] = useState('')
   return <fieldset className="staff-picker wide"><legend>{label}</legend>
     <input aria-label={'Search '+label.toLowerCase()} placeholder="Search names" value={search} onChange={e => setSearch(e.target.value)} />
     <div>{people.filter(person => person.full_name.toLowerCase().includes(search.toLowerCase())).map(person =>
-      <label key={person.id}><input type="checkbox" checked={selected.includes(person.id)}
+      <label key={person.id}><input type="checkbox" checked={requiredIds.includes(person.id) || selected.includes(person.id)}
+        disabled={requiredIds.includes(person.id)}
         onChange={e => setSelected(e.target.checked ? [...selected,person.id] : selected.filter(id => id !== person.id))} />{person.full_name}</label>
     )}</div></fieldset>
 }

@@ -115,7 +115,9 @@ function ProjectEditor({ user, people, close }: { user: Profile; people: Person[
     <Field label="Planned start"><input name="planned_start" type="date"/></Field>
     <Field label="Planned end"><input name="planned_end" type="date"/></Field>
     <Field label="Description" wide><textarea name="description" rows={3} maxLength={4000}/></Field>
-    <StaffPicker label="Project team (optional)" people={people.filter(person => person.id !== user.id)} selected={members} setSelected={setMembers}/>
+    <StaffPicker label="Project team" people={[user, ...people.filter(person => person.id !== user.id)]}
+      requiredIds={[user.id]} selected={members} setSelected={setMembers}/>
+    <p className="muted wide">You’re included as the project creator.</p>
     <ErrorText issue={create.error}/>
     <div className="dialog-actions wide"><Button variant="primary" type="submit" disabled={create.isPending}>Create project</Button></div>
   </form></Dialog>
