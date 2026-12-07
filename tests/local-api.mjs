@@ -21,6 +21,9 @@ const ok = async request => {
 }
 const rows = (api,table) => api.from(table).select('*')
 const rpc = (api,name,args) => ok(api.rpc(name,args))
+const expectNotification = async (api,title,href) => {
+  assert.ok((await ok(rows(api,'notifications').eq('title',title).eq('href',href))).length, title+' should link to '+href)
+}
 async function invoke(body, token) {
   const response = await fetch(status.API_URL+'/functions/v1/accounts',{
     method:'POST',headers:{apikey:status.ANON_KEY,authorization:'Bearer '+(token || status.ANON_KEY),'content-type':'application/json'},
@@ -74,6 +77,7 @@ test('Supabase Auth, direct API RLS, and persisted CIAS workflows',async t=>{
       const data = { title: 'Test sample controls', engagement_id: project, reviewer_id: head.id, starts_on: '2026-10-05', due_on: '2026-10-09' }
       assert.ok((await outsider.api.rpc('create_project_activity', { data, assignees: [outsider.id] })).error)
       const activity = await rpc(head.api, 'create_project_activity', { data, assignees: [member.id, second.id] })
+      await expectNotification(member.api,'New task assignment','/projects/'+project+'?activity='+activity)
       const reviewers = await rpc(head.api, 'project_reviewers', { project_id: project })
       assert.ok(reviewers.some(row => row.id === head.id))
       assert.ok(!reviewers.some(row => row.id === member.id))
@@ -96,8 +100,22 @@ test('Supabase Auth, direct API RLS, and persisted CIAS workflows',async t=>{
       await rpc(member.api, 'transition_task', { target: reviewedActivity, next_status: 'in_progress' })
       assert.ok((await member.api.rpc('transition_task', { target: reviewedActivity, next_status: 'completed' })).error)
       await rpc(member.api, 'transition_task', { target: reviewedActivity, next_status: 'submitted', completed_date: '2026-10-09' })
+      const reviewHref='/projects/'+project+'?activity='+reviewedActivity
+      await expectNotification(outsider.api,'Task ready for review',reviewHref)
       await rpc(outsider.api, 'transition_task', { target: reviewedActivity, next_status: 'completed' })
+      await expectNotification(member.api,'Your task was reviewed',reviewHref)
       assert.equal((await ok(rows(member.api, 'tasks').eq('id', reviewedActivity)))[0].reviewed_by, outsider.id)
+
+      const migration=await readFile(new URL('../supabase/migrations/202611190017_notification_links.sql',import.meta.url),'utf8')
+      const backfill=migration.slice(migration.indexOf('with candidates as ('))
+      const restored=sql(`begin;
+        create temporary table project_notification_links as
+          select id,href from public.notifications where href in ('${reviewHref}','/projects/${project}?activity=${activity}');
+        update public.notifications set href='/tasks' where id in (select id from project_notification_links);
+        ${backfill}
+        select count(*) from public.notifications n join project_notification_links l using(id) where n.href=l.href;
+        rollback;`)
+      assert.equal(Number(restored.trim()),5)
 
       const directActivity = await rpc(head.api, 'create_project_activity', {
         data: { ...data, title: 'Complete without review', reviewer_id: null }, assignees: [member.id],
@@ -117,6 +135,7 @@ test('Supabase Auth, direct API RLS, and persisted CIAS workflows',async t=>{
       assert.ok((await member.api.from('calendar_events').insert(input)).error)
       assert.ok((await member.api.rpc('save_event',{target:null,data:input,attendees:[]})).error)
       event=await rpc(head.api,'save_event',{target:null,data:input,attendees:[member.id]})
+      await expectNotification(member.api,'New calendar invitation','/?event='+event)
       const occurrence='2026-12-04T16:00:00+08:00'
       await rpc(member.api,'rsvp',{target:event,occurrence,choice:'accepted'})
       assert.equal((await ok(rows(head.api,'event_rsvps').eq('event_id',event)))[0].response,'accepted')
@@ -137,6 +156,7 @@ test('Supabase Auth, direct API RLS, and persisted CIAS workflows',async t=>{
         start_at_minute:null,duration_minutes:null,reason_text:reason}
       assert.ok((await member.api.from('leave_requests').insert({starts_on:request.first_day,ends_on:request.last_day,reason})).error)
       leave=await rpc(member.api,'save_leave_request',request)
+      await expectNotification(head.api,'Leave request awaiting review','/leave?view=review&request='+leave)
       assert.equal((await ok(rows(member.api,'leave_balances').eq('type_id',type)))[0].available_minutes,480)
       assert.deepEqual(await ok(rows(outsider.api,'leave_balances').eq('employee_id',member.id)),[])
       assert.equal((await ok(rows(outsider.api,'leave_requests').eq('id',leave))).length,0)
@@ -144,6 +164,7 @@ test('Supabase Auth, direct API RLS, and persisted CIAS workflows',async t=>{
       const published=()=>ok(rows(outsider.api,'calendar_events').eq('owner_id',member.id).eq('managed_leave',true))
       assert.equal((await published()).length,0)
       await rpc(head.api,'review_leave',{target:leave,approve:true})
+      await expectNotification(member.api,'Leave approved','/leave?request='+leave)
       const approved=(await published())[0]
       assert.equal(approved.all_day,true)
       assert.equal(approved.description,'')
@@ -198,7 +219,7 @@ test('Supabase Auth, direct API RLS, and persisted CIAS workflows',async t=>{
       await ok(member.api.from('announcement_acknowledgements').insert({announcement_id:notice}))
       assert.equal((await ok(rows(head.api,'announcement_acknowledgements').eq('announcement_id',notice))).length,1)
       assert.equal((await ok(rows(outsider.api,'announcement_acknowledgements').eq('announcement_id',notice))).length,0)
-      assert.ok((await ok(rows(member.api,'notifications'))).some(row=>row.title==='New announcement'))
+      await expectNotification(member.api,'New announcement','/announcements?notice='+notice)
     })
     await t.test('private workspace access, subtasks, comments and independent task approval',async()=>{
       engagement=await rpc(head.api,'create_engagement',{data:{title:'Audit of HR (demo)',code:prefix,audited_office:'Human Resources (demo)',lead_id:head.id},members:[member.id]})

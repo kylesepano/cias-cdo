@@ -2,17 +2,35 @@ import { DateTime } from 'luxon'
 import { useQuery } from '@tanstack/react-query'
 import { BookOpen, Building2, Cake, CalendarDays, CalendarPlus, Clock3, Download, Flag, MapPin, Plane, Sparkles, Sun, Upload, UsersRound } from 'lucide-react'
 import { useState,type FormEvent } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import Papa from 'papaparse'
 import { can,day,db,localInput,now,pickerValue,rpc,unwrap,useAction,useDirectory,values,ZONE,type Engagement,type Profile } from '../data'
-import { birthdayEvents,buildRule,expandEvents,weekdays,weekdayLabels,type Category,type EventRow,type Occurrence } from '../recurrence'
-import { Button,Dialog,ErrorText,Field,PageTitle,StaffPicker } from '../ui/controls'
+import { birthdayEvents,buildRule,expandEvents,weekdays,weekdayLabels,type Category,type EventRow,type ExceptionRow,type Occurrence } from '../recurrence'
+import { Busy,Button,Dialog,Empty,ErrorText,Field,PageTitle,StaffPicker } from '../ui/controls'
 import { CalendarBoard,initialCalendarRange } from '../ui/CalendarBoard'
 import { pages,useCategories,useEvents,useExceptions } from '../calendar-data'
 
 const invalidate = ['calendar_events','event_exceptions','event_attendees','event_rsvps','event_history','notifications']
 const icons = {calendar:CalendarDays,cake:Cake,users:UsersRound,building:Building2,plane:Plane,flag:Flag,book:BookOpen,sun:Sun,sparkles:Sparkles}
 
+function linkedOccurrence(event:EventRow, exceptions:ExceptionRow[], occurrence:string|null):Occurrence|undefined {
+  const start = new Date(occurrence ? Number(occurrence)*1000 : event.starts_at)
+  if (!Number.isFinite(start.getTime())) return
+  const original = start.toISOString()
+  if (occurrence) {
+    const override = exceptions.find(row=>row.event_id===event.id && Date.parse(row.occurrence_at)===start.getTime())
+    const effectiveStart = new Date(override?.starts_at ?? original)
+    const end = new Date(effectiveStart.getTime()+1)
+    return expandEvents([event],exceptions,effectiveStart.toISOString(),end.toISOString()).find(item=>item.original===original)
+  }
+  const end = new Date(start.getTime()+94*24*60*60*1000)
+  return expandEvents([event],exceptions,original,end.toISOString())[0] ??
+    {id:event.id+'@'+original,original,title:event.title,start:event.starts_at,end:event.ends_at,allDay:event.all_day,event}
+}
+
 export default function Calendar({user}:{user:Profile}) {
+  const [params,setParams] = useSearchParams()
+  const eventId = params.get('event')
   const [windowDates,setWindowDates] = useState(initialCalendarRange)
   const [filter,setFilter] = useState(''), [scope,setScope] = useState('')
   const [editor,setEditor] = useState<EventRow | 'new' | null>(null)
@@ -20,9 +38,18 @@ export default function Calendar({user}:{user:Profile}) {
   const [importing,setImporting] = useState(false)
   const categories = useCategories(), people = useDirectory()
   const events = useEvents(windowDates[0],windowDates[1]), exceptions = useExceptions()
+  const linkedEvent = useQuery({queryKey:['calendar_events','detail',eventId],enabled:!!eventId,
+    queryFn:()=>unwrap<EventRow|null>(db.from('calendar_events').select('*').eq('id',eventId!).maybeSingle())})
   const engagements = useQuery({queryKey:['audit_engagements'],queryFn:() => unwrap<Engagement[]>(db.from('audit_engagements').select('*').order('title'))})
   const items = expandEvents([...(events.data || []),...birthdayEvents(people.data || [])],exceptions.data || [],...windowDates)
     .filter(item => (!filter || item.event.category_id===filter) && (!scope || item.event.engagement_id===scope))
+  const linked = eventId && linkedEvent.data && exceptions.data &&
+    linkedOccurrence(linkedEvent.data,exceptions.data,params.get('occurrence'))
+  const detail = linked || selected
+  const closeDetails = () => {
+    setSelected(null)
+    if (eventId) setParams({}, {replace:true})
+  }
   return <><PageTitle title="Calendar" description="Office events, scheduled duties, and approved leave.">
     {can(user,'calendar:manage') && <Button onClick={() => setImporting(true)}><Upload size={16}/> Import CSV</Button>}
     <Button variant="primary" onClick={() => setEditor('new')}><CalendarPlus size={17}/> New event</Button>
@@ -36,8 +63,13 @@ export default function Calendar({user}:{user:Profile}) {
     </>}>
     <ErrorText issue={events.error || exceptions.error || categories.error || people.error}/>
   </CalendarBoard>
-  {selected && <EventDetails item={selected} user={user} people={people.data || []} category={categories.data?.find(c=>c.id===selected.event.category_id)} close={() => setSelected(null)}
-    edit={() => { setEditor(selected.event); setSelected(null) }}/>}
+  {detail && <EventDetails key={detail.id} item={detail} user={user} people={people.data || []}
+    category={categories.data?.find(c=>c.id===detail.event.category_id)} close={closeDetails}
+    edit={() => { setEditor(detail.event); closeDetails() }}/>}
+  {eventId && !detail && <Dialog title="Calendar event" close={closeDetails}>
+    {linkedEvent.isPending || exceptions.isPending ? <Busy/> :
+      <><ErrorText issue={linkedEvent.error || exceptions.error}/><Empty title="Event unavailable"/></>}
+  </Dialog>}
   {editor && <EventEditor event={editor==='new' ? null : editor} user={user} categories={categories.data || []}
     engagements={engagements.data || []} close={() => setEditor(null)}/>}
   {importing && <ImportEvents categories={categories.data || []} close={() => setImporting(false)}/>}

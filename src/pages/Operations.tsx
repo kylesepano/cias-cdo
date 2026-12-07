@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { Check, Download, FileText, Pencil, Plus, Search } from 'lucide-react'
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { account,can,capabilities,day,db,downloadCsv,now,pretty,rpc,unwrap,useAction,useDirectory,useRows,values,type Alert,type Notice,type Profile } from '../data'
 import { Avatar,Busy,Button,Card,Dialog,Empty,ErrorText,Field,PageTitle,Status } from '../ui/controls'
 import { NotificationList } from '../ui/NotificationList'
@@ -10,12 +10,19 @@ import { periodLabel,type ApprovedTask,type ReportPeriod } from '../accomplishme
 import AccomplishmentEditor from './AccomplishmentEditor'
 
 export function Announcements({user}:{user:Profile}) {
-  const notice=useRows<Notice>('announcements'), people=useDirectory()
+  const [params,setParams]=useSearchParams()
+  const noticeId=params.get('notice')
+  const notice=useQuery({queryKey:['announcements',noticeId],queryFn:()=>{
+    const query=db.from('announcements').select('*').order('created_at',{ascending:false})
+    return unwrap<Notice[]>(noticeId ? query.eq('id',noticeId) : query.limit(200))
+  }})
+  const people=useDirectory()
   const [open,setOpen]=useState(false)
   const ack=useQuery({queryKey:['announcement_acknowledgements'],queryFn:()=>unwrap<{announcement_id:string;user_id:string}[]>(db.from('announcement_acknowledgements').select('announcement_id,user_id'))})
   const acknowledge=useAction((id:string)=>unwrap(db.from('announcement_acknowledgements').insert({announcement_id:id})),['announcement_acknowledgements'])
   const publish=useAction((input:Record<string,string>)=>unwrap(db.from('announcements').insert({title:input.title,body:input.body,acknowledgement_required:input.ack==='on'})),['announcements','notifications'],()=>setOpen(false))
   return <><PageTitle title="Announcements" description="Office notices and acknowledgements.">
+    {noticeId && <Button onClick={()=>setParams({})}>All announcements</Button>}
     {can(user,'notices:manage') && <Button variant="primary" onClick={()=>{publish.reset();setOpen(true)}}><Plus size={17}/> Post notice</Button>}
   </PageTitle><ErrorText issue={notice.error || ack.error || acknowledge.error}/>
   {notice.isPending ? <Busy/> : notice.data?.length ? <div className="stack">{notice.data.map(item=>{
@@ -26,7 +33,7 @@ export function Announcements({user}:{user:Profile}) {
         <Button onClick={()=>acknowledge.mutate(item.id)} disabled={acknowledge.isPending}>Acknowledge</Button>}
         {can(user,'notices:manage') && <span className="muted">{ack.data?.filter(row=>row.announcement_id===item.id).length || 0} acknowledgements</span>}</div>}
     </Card>
-  })}</div> : <Card><Empty title="No announcements yet"/></Card>}
+  })}</div> : <Card><Empty title={noticeId ? 'Announcement unavailable' : 'No announcements yet'}/></Card>}
   {open && <Dialog title="Post announcement" close={()=>setOpen(false)}><form className="form-grid" onSubmit={e=>{e.preventDefault();publish.mutate(values(e.currentTarget))}}>
     <Field label="Title" wide><input name="title" required maxLength={160}/></Field>
     <Field label="Announcement" wide><textarea name="body" rows={6} required maxLength={10000}/></Field>

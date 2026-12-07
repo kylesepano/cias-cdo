@@ -126,6 +126,7 @@ export default function Leave({ user }: { user: Profile }) {
   const [params, setParams] = useSearchParams()
   const requestedView = params.get('view')
   const view = canReview && views.some(([id]) => id === requestedView) ? requestedView : 'mine'
+  const requestId = params.get('request')
   const [filter, setFilter] = useState('pending')
   const [employee, setEmployee] = useState(user.id)
   const [editing, setEditing] = useState<RequestEditor | null>(null)
@@ -135,11 +136,12 @@ export default function Leave({ user }: { user: Profile }) {
   const types = useLeaveTypes(), people = useDirectory(), pending = usePendingLeave(user.id, canReview)
   const own = useLeaveBalances(user.id), credits = useLeaveBalances(canReview && view === 'credits' ? employee : '')
   const requests = useQuery({
-    queryKey: ['leave_requests', view, filter, user.id], enabled: view === 'mine' || view === 'review',
+    queryKey: ['leave_requests', view, filter, user.id, requestId], enabled: view === 'mine' || view === 'review',
     queryFn: () => pages<LeaveRequest>((start, end) => {
       const query = db.from('leave_requests').select('*').order('created_at', { ascending: false }).order('id')
       if (view === 'mine') query.eq('requester_id', user.id)
-      else if (filter) query.eq('status', filter)
+      if (requestId) query.eq('id', requestId)
+      else if (view === 'review' && filter) query.eq('status', filter)
       return query.range(start, end)
     }),
     refetchInterval: 30_000,
@@ -174,8 +176,9 @@ export default function Leave({ user }: { user: Profile }) {
         })}
       </div>}
     </>}
-    {(view === 'mine' || view === 'review') && <Card title={view === 'review' ? 'Leave requests' : 'My requests'}
-      action={view === 'review' ? <select aria-label="Request status" value={filter} onChange={event => setFilter(event.target.value)}>
+    {(view === 'mine' || view === 'review') && <Card title={requestId ? 'Leave request' : view === 'review' ? 'Leave requests' : 'My requests'}
+      action={requestId ? <Button size="small" onClick={() => setParams(view === 'review' ? { view } : {})}>Show all requests</Button> :
+        view === 'review' ? <select aria-label="Request status" value={filter} onChange={event => setFilter(event.target.value)}>
         <option value="pending">Pending</option><option value="">All requests</option><option value="approved">Approved</option>
         <option value="declined">Denied</option><option value="cancelled">Cancelled</option>
       </select> : undefined}>
@@ -205,7 +208,7 @@ export default function Leave({ user }: { user: Profile }) {
               <Button size="small" variant="ghost" onClick={() => { cancelRequest.reset(); setCancel(request) }}>Cancel request</Button>}
           </div>
         </div>
-      })}</div> : <Empty title={view === 'review' && filter === 'pending' ? 'No pending requests' : 'No leave requests'}/>}
+      })}</div> : <Empty title={requestId ? 'Leave request unavailable' : view === 'review' && filter === 'pending' ? 'No pending requests' : 'No leave requests'}/>}
     </Card>}
     {view === 'credits' && <Card title="Employee credits" action={<select aria-label="Employee for leave credits" value={employee}
       onChange={event => setEmployee(event.target.value)}>{directory.map(person => <option value={person.id} key={person.id}>{person.full_name}</option>)}</select>}>

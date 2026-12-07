@@ -143,7 +143,8 @@ export function ProjectDetails({ user }: { user: Profile }) {
   const today = now().toISODate()!
   const late = work.filter(activity => overdue(activity, today)).length
   const visible = status ? work.filter(activity => status === 'overdue' ? overdue(activity, today) : activity.status === status) : work
-  const active = work.find(activity => activity.id === params.get('activity') && activity.can_open)
+  const activityId = params.get('activity')
+  const active = work.find(activity => activity.id === activityId && activity.can_open)
   return <>
     <Link className="text-link back-link" to="/projects"><ArrowLeft size={16}/> Projects</Link>
     <PageTitle title={project.title}>
@@ -180,7 +181,8 @@ export function ProjectDetails({ user }: { user: Profile }) {
         people={people} today={today} open={() => setParams({ activity: activity.id })}/>)}</div> :
         <Card><Empty title={status ? 'No activities with this status' : 'No activities yet'}/></Card>}
     {add && <TaskEditor user={user} project={project} close={() => setAdd(false)}/>}
-    {active && <TaskDetails user={user} id={active.id} close={() => setParams({})}/>}
+    {active ? <TaskDetails key={active.id} user={user} id={active.id} close={() => setParams({})}/> :
+      activityId && <Dialog title="Activity details" close={() => setParams({})}><Empty title="Activity unavailable"/></Dialog>}
   </>
 }
 

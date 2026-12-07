@@ -42,7 +42,7 @@ export function Tasks({user}:{user:Profile}) {
         {group.map(task=><TaskRow key={task.id} task={task} open={open}/>)}</div></Card> : null
     })}</div>}
   {add && <TaskEditor user={user} close={()=>setAdd(false)}/>}
-  {selected && <TaskDetails user={user} id={selected} close={()=>setParams({})}/>}</>
+  {selected && <TaskDetails key={selected} user={user} id={selected} close={()=>setParams({})}/>}</>
 }
 function TaskRow({task,open,depth=0}:{task:Task;open:(id:string)=>void;depth?:number}) {
   const overdue=task.status!=='completed' && task.due_on && task.due_on<now().toISODate()!
