@@ -20,7 +20,7 @@ export function Tasks({user}:{user:Profile}) {
     (!scope || (scope==='standalone' ? task.engagement_id===null : task.engagement_id===scope)) &&
     task.title.toLowerCase().includes(search.toLowerCase()))
   const open = (id:string) => setParams({task:id})
-  return <><PageTitle title="My tasks" description="Manage assignments, submit work, and track reviews.">
+  return <><PageTitle title="My tasks" icon={ClipboardList} description="Manage assignments, submit work, and track reviews.">
     <Button asChild><Link to="/projects"><FolderOpen size={17}/> Projects</Link></Button>
     {can(user,'task:create') && <Button variant="primary" onClick={()=>setAdd(true)}><Plus size={17}/> New task</Button>}
   </PageTitle>
@@ -38,7 +38,7 @@ export function Tasks({user}:{user:Profile}) {
     </section>)}</div> : <div className="stack">
     {[null,...(workspaces.data || [])].map(engagement=>{
       const group=visible.filter(task=>task.engagement_id===(engagement?.id || null))
-      return group.length ? <Card key={engagement?.id || 'standalone'} title={engagement?.title || 'Standalone tasks'}><div className="record-list">
+      return group.length ? <Card key={engagement?.id || 'standalone'} title={engagement?.title || 'Standalone tasks'} icon={ClipboardList}><div className="record-list">
         {group.map(task=><TaskRow key={task.id} task={task} open={open}/>)}</div></Card> : null
     })}</div>}
   {add && <TaskEditor user={user} close={()=>setAdd(false)}/>}
@@ -56,7 +56,7 @@ export function Engagements({user}:{user:Profile}) {
   const list=useWorkspaces(), people=useDirectory()
   const [add,setAdd]=useState(false), [search,setSearch]=useState('')
   const filtered=(list.data || []).filter(item=>item.kind!=='project' && (item.title+' '+item.code+' '+item.audited_office).toLowerCase().includes(search.toLowerCase()))
-  return <><PageTitle title="Audit engagements" description="Workspaces shared with assigned audit team members.">
+  return <><PageTitle title="Audit engagements" icon={FolderOpen} description="Workspaces shared with assigned audit team members.">
     {can(user,'engagement:create') && <Button variant="primary" onClick={()=>setAdd(true)}><Plus size={17}/> New engagement</Button>}
   </PageTitle><div className="work-filters"><label className="search"><Search size={16}/><input aria-label="Search engagements" placeholder="Search engagements" value={search} onChange={e=>setSearch(e.target.value)}/></label></div>
   <ErrorText issue={list.error || people.error}/>{list.isPending ? <Busy/> : filtered.length ? <div className="engagement-grid">{filtered.map(item=>
@@ -86,16 +86,16 @@ export function Workspace({user}:{user:Profile}) {
   const renderTasks=(parent:string|null,depth:number):React.ReactNode=>work.filter(task=>parent ? task.parent_id===parent : !task.parent_id || !work.some(item=>item.id===task.parent_id))
     .map(task=><div key={task.id}><TaskRow task={task} open={setActive} depth={depth}/>{renderTasks(task.id,depth+1)}</div>)
   return <><Link className="text-link back-link" to="/engagements"><ArrowLeft size={16}/> Audit engagements</Link>
-    <PageTitle title={row.title} description={row.code+' · '+row.audited_office}>{can(user,'task:create') && <Button variant="primary" onClick={()=>setAdding(true)}><Plus size={17}/> New task</Button>}</PageTitle>
+    <PageTitle title={row.title} icon={FolderOpen} description={row.code+' · '+row.audited_office}>{can(user,'task:create') && <Button variant="primary" onClick={()=>setAdding(true)}><Plus size={17}/> New task</Button>}</PageTitle>
     <ErrorText issue={tasks.error || staff.error || members.error || audit.error}/>
-    <div className="dashboard-grid"><Card title="Summary">
+    <div className="dashboard-grid"><Card title="Summary" icon={FolderOpen}>
       {row.description && <p className="article-body preserve">{row.description}</p>}
       <p className="inline muted"><CalendarDays size={17}/> {pretty(row.planned_start)} – {pretty(row.planned_end)}</p>
       <div className="progress-info"><span>Visible task progress</span><strong>{progress}%</strong></div><progress max={100} value={progress} aria-label="Visible task progress"/>
       <p className="muted">{completed} of {work.length} tasks completed</p>
-    </Card><Card title="Engagement team" action={can(user,'engagement:create') && [row.creator_id,row.lead_id].includes(user.id) ? <Button size="small" onClick={()=>setMemberEdit(true)}><UsersRound size={16}/> Edit team</Button> : undefined}>
+    </Card><Card title="Engagement team" icon={UsersRound} action={can(user,'engagement:create') && [row.creator_id,row.lead_id].includes(user.id) ? <Button size="small" onClick={()=>setMemberEdit(true)}><UsersRound size={16}/> Edit team</Button> : undefined}>
       <div className="record-list">{staffInSpace.map(person=><div className="record-row" key={person.id}><Avatar name={person.full_name}/><div><strong>{person.full_name}</strong><small>{person.id===row.lead_id ? 'Engagement lead' : person.designation}</small></div></div>)}</div>
-    </Card><Card className="full-span" title="Tasks and subtasks">
+    </Card><Card className="full-span" title="Tasks and subtasks" icon={ClipboardList}>
       {tasks.isPending ? <Busy/> : work.length ? <div className="record-list">{renderTasks(null,0)}</div> : <Empty title="No visible tasks for this engagement"/>}
     </Card><Card className="full-span" title="Workspace activity">
       {audit.data?.length ? <div className="record-list">{audit.data.map(line=><div className="record-row" key={line.id}><ClipboardList size={17}/>

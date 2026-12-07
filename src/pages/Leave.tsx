@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { CalendarDays, Clock3, Plus, Umbrella } from 'lucide-react'
+import { CalendarDays, CalendarRange, Clock3, HeartPulse, Leaf, Palmtree, Plus, Umbrella, Wallet, type LucideIcon } from 'lucide-react'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { pages } from '../calendar-data'
@@ -15,6 +15,14 @@ const views = [['mine', 'My leave'], ['review', 'Review requests'], ['credits', 
 const requestStatuses = [
   ['all', 'All'], ['pending', 'Pending'], ['approved', 'Approved'], ['declined', 'Denied'], ['cancelled', 'Cancelled'],
 ] as const
+const creditStyles: Record<string, { icon: LucideIcon; color: string }> = {
+  'compensatory time off': { icon: Clock3, color: 'violet' },
+  'forced leave': { icon: CalendarRange, color: 'sand' },
+  'sick leave': { icon: HeartPulse, color: 'rose' },
+  'vacation leave': { icon: Palmtree, color: 'blue' },
+  'wellness leave': { icon: Leaf, color: 'mint' },
+}
+const creditStyle = (name: string) => creditStyles[name.toLowerCase()] ?? { icon: Umbrella, color: 'mint' }
 
 function RequestForm({ user, editor, people, types, close }: {
   user: Profile; editor: RequestEditor; people: Person[]; types: LeaveType[]; close: () => void
@@ -158,7 +166,7 @@ export default function Leave({ user }: { user: Profile }) {
   const directory = people.data ?? []
   const balances = own.data ?? []
   return <>
-    <PageTitle title="Leave" description="Check your credits, submit requests, and track decisions.">
+    <PageTitle title="Leave" icon={Umbrella} description="Check your credits, submit requests, and track decisions.">
       {canReview && view === 'review' && <Button onClick={() => setEditing({ forEmployee: true })}><Plus size={16}/> Add request</Button>}
       <Button variant="primary" disabled={!leaveTypes.some(type => type.active)} onClick={() => setEditing({})}><Plus size={16}/> Request leave</Button>
     </PageTitle>
@@ -167,21 +175,24 @@ export default function Leave({ user }: { user: Profile }) {
         {label}{id === 'review' && !!pending.data && <span className="badge">{pending.data}</span>}
       </button>)}</nav>}
     <ErrorText issue={types.error || people.error || pending.error}/>
-    {view === 'mine' && <>
-      <h2 className="leave-heading">Available leave credits</h2>
-      <p className="muted leave-caption">Pending requests reserve credit. Denied or cancelled requests return it.</p>
+    {view === 'mine' && <Card title="Available leave credits" icon={Wallet} className="leave-wallet"
+      description="Pending requests reserve credit. Denied or cancelled requests return it.">
       <ErrorText issue={own.error}/>
-      {own.isPending || types.isPending ? <Busy/> : <div className="leave-balance-grid">
+      {own.isPending || types.isPending ? <Busy/> : <ul className="leave-balance-grid">
         {leaveTypes.filter(type => type.active || balances.some(row => row.type_id === type.id && row.available_minutes > 0)).map(type => {
           const minutes = balances.find(row => row.type_id === type.id)?.available_minutes ?? 0
-          return <Card key={type.id} className="leave-balance-card">
-            <span className="stat-icon mint"><Umbrella size={17}/></span>
-            <h3>{type.name}</h3><strong>{daysLabel(minutes)}</strong><small>{hoursLabel(minutes)}{!type.active && ' · Archived'}</small>
-          </Card>
+          const { icon: Icon, color } = creditStyle(type.name)
+          return <li key={type.id} className="leave-balance-card">
+            <div className="leave-balance-label">
+              <span className={'stat-icon '+color} aria-hidden="true"><Icon size={18}/></span><h3>{type.name}</h3>
+            </div>
+            <strong>{daysLabel(minutes)}</strong><small>{hoursLabel(minutes)}{!type.active && ' · Archived'}</small>
+          </li>
         })}
-      </div>}
-    </>}
+      </ul>}
+    </Card>}
     {(view === 'mine' || view === 'review') && <Card title={requestId ? 'Leave request' : view === 'review' ? 'Leave requests' : 'My requests'}
+      className="leave-requests" icon={CalendarRange}
       action={requestId ? <Button size="small" onClick={() => setParams(view === 'review' ? { view, status: 'all' } : {})}>Show all requests</Button> : undefined}>
       {!requestId && <nav className="segmented leave-status-tabs" aria-label="Leave request status">
         {requestStatuses.map(([id, label]) => <button type="button" aria-pressed={id === filter} key={id}
@@ -193,28 +204,38 @@ export default function Leave({ user }: { user: Profile }) {
         const name = request.requester_id === user.id ? user.full_name :
           directory.find(person => person.id === request.requester_id)?.full_name ?? 'Former employee'
         const type = leaveTypes.find(item => item.id === request.type_id)?.name ?? 'Leave'
+        const { icon: Icon, color } = creditStyle(type)
         const editable = request.status === 'pending' || request.status === 'approved'
-        return <div className="record-row leave-row" key={request.id}>
-          <Avatar name={name}/><div><strong>{view === 'review' ? name + ' · ' + type : type}</strong>
-            <small className="inline"><CalendarDays size={13}/> {pretty(request.starts_on)}
-              {request.starts_on !== request.ends_on && ' – ' + pretty(request.ends_on)}</small>
-            {request.credit_minutes != null && <small className="inline"><Clock3 size={13}/>
+        return <article className="leave-row" key={request.id}>
+          {view === 'review' ? <Avatar name={name}/> :
+            <span className={'stat-icon '+color} aria-hidden="true"><Icon size={18}/></span>}
+          <div className="leave-request-info">
+            <h3>{view === 'review' ? name : type}</h3>
+            {view === 'review' && <p className="leave-request-type">{type}</p>}
+            <div className="leave-request-meta">
+              <span><CalendarDays size={14} aria-hidden="true"/> {pretty(request.starts_on)}
+                {request.starts_on !== request.ends_on && ' – ' + pretty(request.ends_on)}</span>
+              {request.credit_minutes != null && <span><Clock3 size={14} aria-hidden="true"/>
               {request.start_minute == null ? daysLabel(request.credit_minutes) :
-                timeLabel(request.start_minute) + ' – ' + timeLabel(request.start_minute + request.credit_minutes) + ' · ' + hoursLabel(request.credit_minutes)}</small>}
-            <p className="preserve">{request.reason}</p></div>
-          <Status status={request.status}/>
-          <div className="actions">
-            {view === 'review' && request.status === 'pending' && request.requester_id !== user.id && <>
-              <Button size="small" onClick={() => decide.mutate({ target: request.id, approve: false })} disabled={decide.isPending}>Deny</Button>
-              <Button size="small" variant="primary" onClick={() => decide.mutate({ target: request.id, approve: true })} disabled={decide.isPending}>Approve</Button>
-            </>}
-            {view === 'review' && editable && !(request.status === 'approved' && request.requester_id === user.id) &&
-              <Button size="small" variant="ghost" onClick={() => setEditing({ request })}>Edit</Button>}
-            {editable && <Button size="small" variant="ghost" disabled={cancelRequest.isPending}
-              onClick={() => { cancelRequest.reset(); setCancel(request) }}>Cancel request</Button>}
+                timeLabel(request.start_minute) + ' – ' + timeLabel(request.start_minute + request.credit_minutes) + ' · ' + hoursLabel(request.credit_minutes)}</span>}
+            </div>
+            <p className="leave-request-reason preserve">{request.reason}</p>
           </div>
-        </div>
-      })}</div> : <Empty title={requestId ? 'Leave request unavailable' :
+          <div className="leave-request-actions">
+            <Status status={request.status}/>
+            <div className="actions">
+              {view === 'review' && request.status === 'pending' && request.requester_id !== user.id && <>
+                <Button size="small" onClick={() => decide.mutate({ target: request.id, approve: false })} disabled={decide.isPending}>Deny</Button>
+                <Button size="small" variant="primary" onClick={() => decide.mutate({ target: request.id, approve: true })} disabled={decide.isPending}>Approve</Button>
+              </>}
+              {view === 'review' && editable && !(request.status === 'approved' && request.requester_id === user.id) &&
+                <Button size="small" variant="ghost" onClick={() => setEditing({ request })}>Edit</Button>}
+              {editable && <Button size="small" disabled={cancelRequest.isPending}
+                onClick={() => { cancelRequest.reset(); setCancel(request) }}>Cancel request</Button>}
+            </div>
+          </div>
+        </article>
+      })}</div> : <Empty icon={CalendarRange} title={requestId ? 'Leave request unavailable' :
         filter === 'all' ? 'No leave requests' : 'No '+filterLabel.toLowerCase()+' requests'}/>}
     </Card>}
     {view === 'credits' && <Card title="Employee credits" action={<select aria-label="Employee for leave credits" value={employee}

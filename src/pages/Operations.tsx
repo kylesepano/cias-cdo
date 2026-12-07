@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Check, Download, FileText, Pencil, Plus, Search } from 'lucide-react'
+import { Bell, Box, CalendarDays, Check, Download, FileText, History, Megaphone, MessageSquare, Pencil, Plus, Search, Settings2, Shield, UsersRound } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { account,can,capabilities,day,db,downloadCsv,now,pretty,rpc,unwrap,useAction,useDirectory,useRows,values,type Alert,type Notice,type Profile } from '../data'
@@ -21,13 +21,13 @@ export function Announcements({user}:{user:Profile}) {
   const ack=useQuery({queryKey:['announcement_acknowledgements'],queryFn:()=>unwrap<{announcement_id:string;user_id:string}[]>(db.from('announcement_acknowledgements').select('announcement_id,user_id'))})
   const acknowledge=useAction((id:string)=>unwrap(db.from('announcement_acknowledgements').insert({announcement_id:id})),['announcement_acknowledgements'])
   const publish=useAction((input:Record<string,string>)=>unwrap(db.from('announcements').insert({title:input.title,body:input.body,acknowledgement_required:input.ack==='on'})),['announcements','notifications'],()=>setOpen(false))
-  return <><PageTitle title="Announcements" description="Office notices and acknowledgements.">
+  return <><PageTitle title="Announcements" icon={Megaphone} description="Office notices and acknowledgements.">
     {noticeId && <Button onClick={()=>setParams({})}>All announcements</Button>}
     {can(user,'notices:manage') && <Button variant="primary" onClick={()=>{publish.reset();setOpen(true)}}><Plus size={17}/> Post notice</Button>}
   </PageTitle><ErrorText issue={notice.error || ack.error || acknowledge.error}/>
   {notice.isPending ? <Busy/> : notice.data?.length ? <div className="stack">{notice.data.map(item=>{
     const seen=ack.data?.some(row=>row.announcement_id===item.id && row.user_id===user.id)
-    return <Card key={item.id} title={item.title} description={(people.data?.find(p=>p.id===item.author_id)?.full_name || 'Office')+' · '+pretty(item.created_at)}>
+    return <Card key={item.id} title={item.title} icon={Megaphone} className="announcement" description={(people.data?.find(p=>p.id===item.author_id)?.full_name || 'Office')+' · '+pretty(item.created_at)}>
       <p className="article-body preserve">{item.body}</p>
       {item.acknowledgement_required && <div className="actions">{seen ? <span className="badge completed"><Check size={14}/> Acknowledged</span> :
         <Button onClick={()=>acknowledge.mutate(item.id)} disabled={acknowledge.isPending}>Acknowledge</Button>}
@@ -47,15 +47,17 @@ export function Employees({user}:{user:Profile}) {
   const [search,setSearch]=useState(''),[editing,setEditing]=useState<{id:string;full_name:string}|null>(null)
   const save=useAction((name:string)=>account({action:'rename',id:editing!.id,full_name:name}),['directory','profile'],()=>setEditing(null))
   const people=staff.data?.filter(person=>(person.full_name+' '+person.designation).toLowerCase().includes(search.toLowerCase())) || []
-  return <><PageTitle title="Employees" description="Find colleagues in the CIAS directory.">
+  return <><PageTitle title="Employees" icon={UsersRound} description="Find colleagues in the CIAS directory.">
     <label className="search"><Search size={16}/><input aria-label="Search employees" placeholder="Search employees" value={search} onChange={e=>setSearch(e.target.value)}/></label>
   </PageTitle><ErrorText issue={staff.error}/>{staff.isPending ? <Busy/> : people.length ? <div className="people-grid">{people.map(person=><Card key={person.id} className="person">
-    <Avatar name={person.full_name} large/><div><h2>{person.full_name}</h2><p>{person.designation}</p></div>
-    {can(user,'directory:edit') && <Button size="icon" variant="ghost" aria-label={'Edit '+person.full_name} onClick={()=>{save.reset();setEditing(person)}}><Pencil size={15}/></Button>}
+    <div className="person-identity">
+      <Avatar name={person.full_name} large/><div><h2>{person.full_name}</h2><p>{person.designation}</p></div>
+      {can(user,'directory:edit') && <Button size="icon" variant="ghost" aria-label={'Edit '+person.full_name} onClick={()=>{save.reset();setEditing(person)}}><Pencil size={15}/></Button>}
+    </div>
     <div className="actions person-actions">
-      {person.id!==user.id && <Link className="text-link" to={'/messages?person='+person.id}>Message</Link>}
+      {person.id!==user.id && <Link className="text-link" to={'/messages?person='+person.id}><MessageSquare size={15}/> Message</Link>}
       <Link className="text-link" to={'/office-simulator?employee='+person.id}
-        aria-label={'View '+person.full_name+' in Office Simulator'}>View avatar</Link>
+        aria-label={'View '+person.full_name+' in Office Simulator'}><Box size={15}/> View avatar</Link>
     </div>
   </Card>)}</div> : <Card><Empty title="No employees found"/></Card>}
   {editing && <Dialog title="Edit directory name" close={()=>setEditing(null)}><form className="form-grid" onSubmit={e=>{e.preventDefault();save.mutate(values(e.currentTarget).full_name)}}>
@@ -67,7 +69,7 @@ export function Employees({user}:{user:Profile}) {
 export function Notifications() {
   const alerts=useRows<Alert>('notifications')
   const mark=useAction(()=>rpc('mark_notifications'),['notifications'])
-  return <div className="notifications-page"><PageTitle title="Notifications" description="Invitations, approvals, assignments, and office updates.">
+  return <div className="notifications-page"><PageTitle title="Notifications" icon={Bell} description="Invitations, approvals, assignments, and office updates.">
     <Button onClick={()=>mark.mutate()} disabled={mark.isPending || !alerts.data?.some(row=>!row.read_at)}><Check size={16}/> Mark all as read</Button>
   </PageTitle><Card className="notification-card"><ErrorText issue={alerts.error || mark.error}/>
     <NotificationList items={alerts.data} loading={alerts.isPending}/>
@@ -98,9 +100,9 @@ export function Reports({user}:{user:Profile}) {
     if (dirty && !window.confirm('Discard unsaved changes and open another reporting period?')) return
     setPeriod(next)
   }
-  return <><PageTitle title="Reports" description="Prepare and export your accomplishment reports."/>
+  return <><PageTitle title="Reports" icon={FileText} description="Prepare and export your accomplishment reports."/>
     <div className="stack">
-      <Card title="Reporting period">
+      <Card title="Reporting period" icon={CalendarDays}>
         <form className="report-filters" key={key} onSubmit={event=>{
           event.preventDefault()
           const dates=values(event.currentTarget)
@@ -135,12 +137,12 @@ function OfficeReports({user,range}:{user:Profile;range:ReportPeriod}) {
   const people=useDirectory()
   const report=useQuery({queryKey:['reports',range],queryFn:()=>rpc<ReportRow[]>('office_report',range)})
   const draft=useQuery({queryKey:['reports','draft',person,range],queryFn:()=>rpc<ApprovedTask[]>('accomplishment_draft',{staff_id:person,...range})})
-  return <><Card title="Office report" description="Assignments, approved leave, and engagement records by date."
+  return <><Card title="Office report" icon={FileText} description="Assignments, approved leave, and engagement records by date."
     action={<Button onClick={()=>downloadCsv(report.data || [],'cias-report.csv')} disabled={!report.data?.length}><Download size={17}/> Export CSV</Button>}>
     <ErrorText issue={report.error}/>{report.isPending ? <Busy/> : report.data?.length ? <div className="table-wrap"><table><thead><tr><th>Type</th><th>Record</th><th>Date</th><th>Status</th></tr></thead>
       <tbody>{report.data.map((row,i)=><tr key={i}><td>{row.kind}</td><td>{row.reference}</td><td>{pretty(row.record_date)}</td><td><Status status={row.status}/></td></tr>)}</tbody></table></div> : <Empty title="No records in this period"/>}
   </Card>
-  <Card title="Employee task records" description="Approved tasks you have permission to see in the selected period."
+  <Card title="Employee task records" icon={UsersRound} description="Approved tasks you have permission to see in the selected period."
     action={<Button size="small" disabled={!draft.data?.length} onClick={()=>downloadCsv((draft.data || []).map(row=>({
       draft_status:'Draft for review',employee:people.data?.find(entry=>entry.id===person)?.full_name,...row,
     })),'cias-accomplishment-draft.csv')}><Download size={15}/> Export CSV</Button>}>
@@ -159,9 +161,9 @@ export function Settings({user}:{user:Profile}) {
   const [password,setPassword]=useState(false)
   const save=useAction((data:Record<string,string>)=>rpc('save_birthday',{month_number:data.month ? Number(data.month) : null,
     day_number:data.day ? Number(data.day) : null,visible:data.visible==='on'}),['profile','directory'])
-  return <><PageTitle title="Settings" description="Manage your profile and account preferences."/>
-    <div className="stack"><Card title="Profile"><div className="record-row"><Avatar name={user.full_name} large/><div><strong>{user.full_name}</strong><small>{user.designation} · @{user.username}</small></div></div></Card>
-    <Card title="Birthday visibility" description="Share your birthday month and day on the office calendar. February 29 appears in leap years.">
+  return <><PageTitle title="Settings" icon={Settings2} description="Manage your profile and account preferences."/>
+    <div className="stack"><Card title="Profile" icon={UsersRound}><div className="record-row"><Avatar name={user.full_name} large/><div><strong>{user.full_name}</strong><small>{user.designation} · @{user.username}</small></div></div></Card>
+    <Card title="Birthday visibility" icon={CalendarDays} description="Share your birthday month and day on the office calendar. February 29 appears in leap years.">
       <form className="form-grid compact-form" onSubmit={e=>{e.preventDefault();save.mutate(values(e.currentTarget))}}>
         <Field label="Month (1–12)"><input name="month" type="number" min={1} max={12} defaultValue={user.birth_month}/></Field>
         <Field label="Day (1–31)"><input name="day" type="number" min={1} max={31} defaultValue={user.birth_day}/></Field>
@@ -170,7 +172,7 @@ export function Settings({user}:{user:Profile}) {
         <ErrorText issue={save.error}/>
       </form>
     </Card>
-    <Card title="Account security" description="Change your password whenever you need to."><Button onClick={()=>setPassword(true)}>Change password</Button></Card></div>
+    <Card title="Account security" icon={Shield} description="Change your password whenever you need to."><Button onClick={()=>setPassword(true)}>Change password</Button></Card></div>
     {password && <Dialog title="Change password" close={()=>setPassword(false)}><PasswordForm/></Dialog>}
   </>
 }
@@ -201,11 +203,11 @@ export function Administration({user}:{user:Profile}) {
     if (input.action==='create' && response.username) setCreatedUsername(response.username)
   },['account-list','directory','activity_logs'],()=>{setEditing(null);setReset(null)})
   const categorySave=useAction((data:Record<string,string>)=>unwrap(db.from('event_categories').update({color:data.color,icon:data.icon}).eq('id',data.id)),['event_categories'])
-  return <><PageTitle title="Administration" description="Manage office calendar settings and authorized accounts.">
+  return <><PageTitle title="Administration" icon={Shield} description="Manage office calendar settings and authorized accounts.">
     {user.system_role==='superadmin' && <Button variant="primary" onClick={()=>{update.reset();setCreatedUsername('');setEditing('new')}}><Plus size={17}/> Add account</Button>}
   </PageTitle><div className="stack">
     {user.system_role==='superadmin' && <>
-      <Card title="Staff accounts" description="System roles and office capabilities are assigned independently.">
+      <Card title="Staff accounts" icon={UsersRound} description="System roles and office capabilities are assigned independently.">
         {createdUsername && <p className="badge completed" role="status">Account created for <strong>{createdUsername}</strong></p>}
         <ErrorText issue={roster.error || update.error}/>{roster.isPending ? <Busy/> : <div className="table-wrap"><table>
           <thead><tr><th>Name</th><th>Username</th><th>System role</th><th>Account status</th><th>Actions</th></tr></thead><tbody>
@@ -217,12 +219,12 @@ export function Administration({user}:{user:Profile}) {
               <Button size="small" onClick={()=>{if(window.confirm('Revoke all sessions for '+person.full_name+'?')) update.mutate({action:'revoke',id:person.id})}}>Revoke sessions</Button></div></td>
           </tr>)}</tbody></table></div>}
       </Card>
-      <Card title="Activity log" description="Recent account, engagement, and calendar actions.">
+      <Card title="Activity log" icon={History} description="Recent account, engagement, and calendar actions.">
         <ErrorText issue={logs.error}/>{logs.data?.length ? <div className="record-list">{logs.data.map(row=><div className="record-row" key={row.id}><FileText size={16}/>
           <div><strong>{row.entity} · {row.action}</strong><small>{roster.data?.accounts.find(p=>p.id===row.actor_id)?.full_name || 'System'} · {pretty(row.created_at)}</small></div></div>)}</div> : <Empty title="No recorded activity"/>}
       </Card>
     </>}
-    <Card title="Calendar categories" description="Set colors and icons for the ten office categories.">
+    <Card title="Calendar categories" icon={CalendarDays} description="Set colors and icons for the ten office categories.">
       <ErrorText issue={categories.error || categorySave.error}/><div className="record-list">{categories.data?.map(category=><form className="record-row category-row" key={category.id}
         onSubmit={e=>{e.preventDefault();categorySave.mutate({...values(e.currentTarget),id:category.id})}}>
         <div><strong>{category.name}</strong><small>{category.description}</small></div>

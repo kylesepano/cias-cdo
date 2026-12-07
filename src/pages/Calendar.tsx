@@ -50,7 +50,7 @@ export default function Calendar({user}:{user:Profile}) {
     setSelected(null)
     if (eventId) setParams({}, {replace:true})
   }
-  return <><PageTitle title="Calendar" description="Office events, scheduled duties, and approved leave.">
+  return <><PageTitle title="Calendar" icon={CalendarDays} description="Office events, scheduled duties, and approved leave.">
     {can(user,'calendar:manage') && <Button onClick={() => setImporting(true)}><Upload size={16}/> Import CSV</Button>}
     <Button variant="primary" onClick={() => setEditor('new')}><CalendarPlus size={17}/> New event</Button>
   </PageTitle>

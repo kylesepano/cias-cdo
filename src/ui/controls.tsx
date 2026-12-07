@@ -2,12 +2,12 @@ import { Slot } from '@radix-ui/react-slot'
 import { cva, type VariantProps } from 'class-variance-authority'
 import { clsx, type ClassValue } from 'clsx'
 import { twMerge } from 'tailwind-merge'
-import { X, Inbox, LoaderCircle } from 'lucide-react'
+import { X, Inbox, LoaderCircle, type LucideIcon } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
 import { failure, initials, statusNames, type Person } from '../data'
 
 export const cn = (...input: ClassValue[]) => twMerge(clsx(input))
-const button = cva('button', {variants:{variant:{primary:'primary',outline:'outline',ghost:'ghost',danger:'danger'},size:{default:'',small:'button-sm',icon:'icon-button'}},defaultVariants:{variant:'outline',size:'default'}})
+const button = cva('button', {variants:{variant:{primary:'primary',outline:'button-outline',ghost:'ghost',danger:'danger'},size:{default:'',small:'button-sm',icon:'icon-button'}},defaultVariants:{variant:'outline',size:'default'}})
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & VariantProps<typeof button> & {asChild?:boolean}
 export function Button({className,variant,size,asChild,type = 'button',...props}:ButtonProps) {
   const Root = asChild ? Slot : 'button'
@@ -19,14 +19,26 @@ export function Brand() {
 export function Avatar({name,large=false}:{name:string;large?:boolean}) {
   return <span aria-hidden="true" className={cn('avatar',large && 'avatar-large')}>{initials(name)}</span>
 }
-export function PageTitle({title,description,children}:{title:string;description?:string;children?:ReactNode}) {
-  return <div className="page-title"><div><h1>{title}</h1>{description && <p>{description}</p>}</div>{children && <div className="actions">{children}</div>}</div>
+export function PageTitle({title,description,icon:Icon,children}:{title:string;description?:string;icon?:LucideIcon;children?:ReactNode}) {
+  return <header className="page-title">
+    <div className="page-title-main">
+      {Icon && <span className="page-title-icon" aria-hidden="true"><Icon size={24}/></span>}
+      <div><h1>{title}</h1>{description && <p>{description}</p>}</div>
+    </div>
+    {children && <div className="actions page-title-actions">{children}</div>}
+  </header>
 }
-export function Card({title,description,action,children,className}:{title?:string;description?:string;action?:ReactNode;children:ReactNode;className?:string}) {
-  return <section className={cn('card',className)}>{title && <div className="card-heading"><div><h2>{title}</h2>{description && <p>{description}</p>}</div>{action}</div>}{children}</section>
+export function Card({title,description,icon:Icon,action,children,className}:{title?:string;description?:string;icon?:LucideIcon;action?:ReactNode;children:ReactNode;className?:string}) {
+  return <section className={cn('card',className)}>{title && <header className="card-heading">
+    <div className="card-caption">
+      {Icon && <span className="card-heading-icon" aria-hidden="true"><Icon size={17}/></span>}
+      <div><h2>{title}</h2>{description && <p>{description}</p>}</div>
+    </div>
+    {action}
+  </header>}{children}</section>
 }
-export function Empty({title='Nothing to show yet',detail}:{title?:string;detail?:string}) {
-  return <div className="empty"><span><Inbox size={20} /></span><strong>{title}</strong>{detail && <p>{detail}</p>}</div>
+export function Empty({title='Nothing to show yet',detail,icon:Icon=Inbox}:{title?:string;detail?:string;icon?:LucideIcon}) {
+  return <div className="empty"><span aria-hidden="true"><Icon size={20}/></span><strong>{title}</strong>{detail && <p>{detail}</p>}</div>
 }
 export function ErrorText({issue}:{issue:unknown}) {
   const text = failure(issue)

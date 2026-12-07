@@ -1,5 +1,6 @@
 .office-page { container: cias-office / inline-size; min-width: 0; }
 .content.office-content { padding-inline: clamp(8px, 1.8vw, 24px); }
+.office-page .office-simulator { box-shadow: var(--shadow); }
 .office-conflict { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
 @scope (.office-simulator) {
 :scope {
@@ -24,11 +25,11 @@ button { cursor: pointer; }
 button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid #388768; outline-offset: 3px; }
 button, a { -webkit-tap-highlight-color: transparent; }
 .app-width { width: min(100% - 72px, 1570px); margin-inline: auto; }
-.office-topbar { height: 70px; background: #fbfcfa; border-bottom: 1px solid #e4eae2; }
+.office-topbar { height: 70px; background: linear-gradient(105deg,#fcfefa,#e9f3e9); border-bottom: 1px solid #dbe8dc; }
 .topbar-inner, .office-brand, .header-actions { height: 100%; display: flex; align-items: center; }
 .topbar-inner { justify-content: space-between; }
 .office-brand { gap: 11px; color: #20372c; text-decoration: none; font-size: 17px; letter-spacing: -.35px; }
-.office-brand-mark { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 11px; background: #1b5640; color: #f1f7e9; box-shadow: inset 0 1px 0 #ffffff2b; }
+.office-brand-mark { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 11px; background: #1b5640; color: #d8eea8; box-shadow: inset 0 1px 0 #ffffff2b; }
 .office-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 9px 16px; padding-block: 12px 0; font-size: 13px; }
 .office-date, .office-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .office-setup, .office-links[open] { flex-basis: 100%; min-width: 0; }

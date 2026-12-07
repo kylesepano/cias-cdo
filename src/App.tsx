@@ -7,7 +7,7 @@ import { useForm } from 'react-hook-form'
 import { Link,NavLink,Navigate,Route,Routes,useLocation } from 'react-router-dom'
 import { z } from 'zod'
 import { account,can,configured,db,now,rpc,unwrap,useAction,useRows,type Alert,type Profile } from './data'
-import { Avatar,Brand,Busy,Button,ErrorText,Field } from './ui/controls'
+import { Avatar,Brand,Busy,Button,ErrorText,Field,PageTitle } from './ui/controls'
 import { NotificationList } from './ui/NotificationList'
 
 const Dashboard=lazy(()=>import('./pages/Dashboard'))
@@ -115,7 +115,7 @@ function CalendarHome() {
       </div>
     </header>
     <main className="calendar-home-frame calendar-home-content">
-      <div className="page-title calendar-home-heading"><h1>Calendar</h1></div>
+      <div className="calendar-home-heading"><PageTitle title="Calendar" icon={CalendarDays}/></div>
       <div className="calendar-home-schedule">
         <Suspense fallback={<Busy/>}><SignedOutCalendar/></Suspense>
       </div>

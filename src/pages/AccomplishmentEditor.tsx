@@ -1,5 +1,5 @@
 import { useMutation,useQuery,useQueryClient } from '@tanstack/react-query'
-import { Download,Plus,Save,Trash2 } from 'lucide-react'
+import { Download,FileText,Plus,Save,Trash2 } from 'lucide-react'
 import { useEffect,useState } from 'react'
 import { draftSchema,emptyActivity,emptyTask,startingDraft,type AccomplishmentDraft,type Annex,type ApprovedTask,type ReportPeriod,type SavedAccomplishment } from '../accomplishments'
 import { db,rpc,unwrap,type Profile } from '../data'
@@ -62,7 +62,7 @@ function Editor({user,period,onDirty,revision,initial}:{
   const long=(key:'summary'|'issues'|'plans',label:string)=>
     <Field label={label} wide><textarea maxLength={6000} rows={3} value={content[key]} onChange={event=>set(key,event.target.value)}/></Field>
 
-  return <Card title="My accomplishment draft" description="Edit the report for this period and download either annex as a Word file.">
+  return <Card title="My accomplishment draft" icon={FileText} description="Edit the report for this period and download either annex as a Word file.">
     <div className="stack">
       <div className="report-draft-toolbar">
         <div className="segmented" role="group" aria-label="Word annex">

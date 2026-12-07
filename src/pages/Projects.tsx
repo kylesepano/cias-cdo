@@ -62,7 +62,7 @@ export function Projects({ user }: { user: Profile }) {
   const filtered = projects.data?.filter(project => [project.title, project.description, memberName(people, project.lead_id)]
     .some(text => text.toLowerCase().includes(search.trim().toLowerCase()))) ?? []
   return <>
-    <PageTitle title="Projects" description="See each project’s schedule, assignments, and progress.">
+    <PageTitle title="Projects" icon={FolderOpen} description="See each project’s schedule, assignments, and progress.">
       {can(user, 'task:create') && <Button variant="primary" onClick={() => setAdd(true)}><Plus size={17}/> New project</Button>}
     </PageTitle>
     <div className="work-filters"><label className="search"><Search size={16}/>
@@ -85,7 +85,7 @@ export function Projects({ user }: { user: Profile }) {
           <div className="project-card-footer"><Avatar name={lead}/><span>{lead}</span><ArrowUpRight size={18}/></div>
         </Link>
       })}
-    </div> : <Card><Empty title={search ? 'No matching projects' : 'No projects yet'}/></Card>}
+    </div> : <Card><Empty title={search ? 'No matching projects' : 'No projects yet'} icon={FolderOpen}/></Card>}
     {add && <ProjectEditor user={user} people={people} close={() => setAdd(false)}/>}
   </>
 }
@@ -147,7 +147,7 @@ export function ProjectDetails({ user }: { user: Profile }) {
   const active = work.find(activity => activity.id === activityId && activity.can_open)
   return <>
     <Link className="text-link back-link" to="/projects"><ArrowLeft size={16}/> Projects</Link>
-    <PageTitle title={project.title}>
+    <PageTitle title={project.title} icon={FolderOpen}>
       {can(user, 'task:create') && <Button variant="primary" onClick={() => setAdd(true)}><Plus size={17}/> New activity</Button>}
     </PageTitle>
     <ErrorText issue={activities.error || staff.error}/>

@@ -1,5 +1,5 @@
 import { useInfiniteQuery,useQuery,useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, Check, ChevronUp, Plus, Search, Send, UsersRound } from 'lucide-react'
+import { ArrowLeft, Check, ChevronUp, MessageSquare, Plus, Search, Send, UsersRound } from 'lucide-react'
 import { useEffect,useRef,useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { day,db,rpc,unwrap,useAction,useDirectory,useRows,type Person,type Profile } from '../data'
@@ -35,11 +35,14 @@ export default function Messages({user}:{user:Profile}) {
   const visible=chats.data?.filter(row=>title(row).toLowerCase().includes(filter.toLowerCase()) ||
     members.data?.some(m=>m.conversation_id===row.id && m.user_id!==user.id && names(m.user_id).toLowerCase().includes(filter.toLowerCase()))) || []
   const select=(id:string)=>setParams({chat:id})
-  return <><PageTitle title="Messages" description="Direct messages and private team conversations.">
+  return <><PageTitle title="Messages" icon={MessageSquare} description="Direct messages and private team conversations.">
     <Button variant="primary" onClick={()=>setEditing('new')}><Plus size={17}/> New conversation</Button>
   </PageTitle><ErrorText issue={chats.error || members.error || people.error || unread.error}/>
   <Card className={'messages-layout'+(existing ? ' chat-open' : '')}>
-    <aside className="chat-list"><div className="chat-search"><label className="search"><Search size={16}/><input aria-label="Search conversations" placeholder="Search conversations" value={filter} onChange={e=>setFilter(e.target.value)}/></label></div>
+    <aside className="chat-list" aria-labelledby="conversation-list-title"><div className="chat-search">
+      <h2 id="conversation-list-title">Conversations</h2>
+      <label className="search"><Search size={16}/><input aria-label="Search conversations" placeholder="Search conversations" value={filter} onChange={e=>setFilter(e.target.value)}/></label>
+    </div>
       {chats.isPending ? <Busy/> : visible.length ? visible.map(row=>{
         const count=unread.data?.find(item=>item.conversation_id===row.id)?.unread || 0
         return <button type="button" className={'chat-link'+(active===row.id ? ' selected' : '')} key={row.id} onClick={()=>select(row.id)} aria-pressed={active===row.id}>
@@ -47,13 +50,13 @@ export default function Messages({user}:{user:Profile}) {
           <span><strong>{title(row)}</strong><small>{row.title ? 'Private group' : 'Direct message'}</small></span>
           {!!count && <span className="unread-count" aria-label={count+' unread'}>{count}</span>}
         </button>
-      }) : <Empty title="No conversations"/>}
+      }) : <Empty title={filter ? 'No matching conversations' : 'No conversations'} icon={MessageSquare}/>}
     </aside>
     <section className="chat-area" aria-label="Conversation">
       {existing ? <Conversation key={existing.id} chat={existing} title={title(existing)} user={user}
         members={members.data?.filter(m=>m.conversation_id===existing.id) || []} people={people.data || []}
         back={()=>setParams({})} edit={()=>setEditing('edit')}/> : <Empty title={active && !chats.isPending ? 'Conversation unavailable' : 'Select a conversation'}
-        detail="Choose a conversation or start a new one with a colleague."/>}
+        detail="Choose a conversation or start a new one with a colleague." icon={MessageSquare}/>}
     </section>
   </Card>
   {(editing || target) && <ChatEditor chat={editing==='edit' ? existing : undefined} user={user}

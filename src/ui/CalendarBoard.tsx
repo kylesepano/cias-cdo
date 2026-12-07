@@ -68,14 +68,14 @@ export function CalendarBoard({items,onRangeChange,onSelect,colorFor,initialView
 
   return <Card className={'calendar-card'+(compactMonth ? ' calendar-compact' : '')}>
     <div className="calendar-toolbar">
-      <div className="actions">
+      <h2 aria-live="polite">{heading}</h2>
+      <div className="actions calendar-navigation">
         <Button size="icon" aria-label="Previous period" onClick={() => calendar.current?.getApi().prev()}><ChevronLeft size={18}/></Button>
         <Button size="icon" aria-label="Next period" onClick={() => calendar.current?.getApi().next()}><ChevronRight size={18}/></Button>
         <Button size="small" onClick={() => {
           setMonth(current=>({...current,picked:null}))
           calendar.current?.getApi().today()
         }}>Today</Button>
-        <h2 aria-live="polite">{heading}</h2>
       </div>
       <div className="segmented" role="group" aria-label="Calendar view">{views.map(([id,label]) => <button key={id} type="button"
         aria-pressed={view===id || id==='timeGridWeek' && week}

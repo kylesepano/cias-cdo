@@ -45,16 +45,18 @@ export default function Dashboard({user}:{user:Profile}) {
     setActiveDay(next.hasSame(today,'month') ? today.toISODate()! : next.toISODate()!)
   }
   return <>
-    <div className="dashboard-date"><span><CalendarDays size={15}/>{today.toFormat('EEEE, MMMM d, yyyy')}</span>
-      <Button asChild size="small"><Link to="/"><CalendarDays size={15}/> Calendar <ArrowRight size={14}/></Link></Button>
-    </div>
     <section className="welcome">
       <div className="welcome-art" aria-hidden="true"><i/><i/><i/><i/></div>
-      <div className="welcome-content"><p><span/> CITY INTERNAL AUDIT SERVICES</p>
+      <div className="welcome-content">
         <h1>Welcome, {user.full_name.split(' ')[0]}.</h1>
-        <div>Your work, schedule, and team in one place.</div>
-        <Button asChild className="hero-button"><Link to="/tasks">View my tasks <ArrowRight size={16}/></Link></Button>
+        <div className="actions">
+          <Button asChild className="hero-button"><Link to="/tasks">View my tasks <ArrowRight size={16}/></Link></Button>
+          <Button asChild className="calendar-hero-button"><Link to="/"><CalendarDays size={16}/> Calendar</Link></Button>
+        </div>
       </div>
+      <time className="welcome-date" dateTime={today.toISODate()!}>
+        <span>{today.toFormat('EEEE')}</span><strong>{today.toFormat('dd')}</strong><span>{today.toFormat('MMMM yyyy')}</span>
+      </time>
     </section>
     {!!pendingLeave.data && <Link to="/leave?view=review" className="dashboard-leave-notice card">
       <span className="stat-icon sand"><BellRing size={19}/></span>
@@ -68,7 +70,7 @@ export default function Dashboard({user}:{user:Profile}) {
     </div>
     <ErrorText issue={events.error || exceptions.error || people.error || assigned.error || tasks.error || notices.error || unread.error || engagements.error || activity.error || pendingLeave.error}/>
     <div className="dashboard-grid">
-      <Card title="Office schedule" description="Upcoming events in Philippine time" action={<Link className="text-link" to="/calendar">Full calendar <ArrowRight size={14}/></Link>}>
+      <Card title="Office schedule" icon={CalendarDays} description="Upcoming events in Philippine time" action={<Link className="text-link" to="/calendar">Full calendar <ArrowRight size={14}/></Link>}>
         <div className="schedule-grid">
           <div className="mini-calendar">
             <div className="mini-head"><strong>{month.toFormat('MMMM yyyy')}</strong><div className="actions">
@@ -97,26 +99,26 @@ export default function Dashboard({user}:{user:Profile}) {
           </div>
         </div>
       </Card>
-      <Card title="Announcements" description="Latest notices from the office" action={<Link className="text-link" to="/announcements">View all <ArrowRight size={14}/></Link>}>
+      <Card title="Announcements" icon={Megaphone} description="Latest notices from the office" action={<Link className="text-link" to="/announcements">View all <ArrowRight size={14}/></Link>}>
         {notices.data?.length ? <div className="record-list">{notices.data.map(item=><Link to="/announcements" key={item.id} className="record-row"><span className="stat-icon sand"><Megaphone size={17}/></span>
           <div><strong>{item.title}</strong><small>{pretty(item.created_at)}</small></div></Link>)}</div> :
           <Empty title="You're all caught up" detail="New office notices will appear here."/>}
       </Card>
-      <Card title="My assignments" action={<Link className="text-link" to="/tasks">View tasks <ArrowRight size={14}/></Link>}>
+      <Card title="My assignments" icon={ClipboardList} action={<Link className="text-link" to="/tasks">View tasks <ArrowRight size={14}/></Link>}>
         {open.length ? <div className="record-list">{open.slice(0,5).map(item=><Link key={item.id} to={'/tasks?task='+item.id} className="record-row"><ListChecks size={18}/>
           <div><strong>{item.title}</strong><small>{item.due_on ? 'Due '+pretty(item.due_on) : 'No due date'}</small></div><Status status={item.status}/></Link>)}</div> : <Empty title="No open assignments"/>}
       </Card>
-      {(can(user,'task:review') || reviews.length>0) && <Card title="Pending reviews" action={<Link className="text-link" to="/tasks">Review queue <ArrowRight size={14}/></Link>}>
+      {(can(user,'task:review') || reviews.length>0) && <Card title="Pending reviews" icon={ListChecks} action={<Link className="text-link" to="/tasks">Review queue <ArrowRight size={14}/></Link>}>
         {reviews.length ? <div className="record-list">{reviews.map(item=><Link key={item.id} to={'/tasks?task='+item.id} className="record-row"><ListChecks size={18}/><strong>{item.title}</strong><Status status={item.status}/></Link>)}</div> : <Empty title="No tasks awaiting review"/>}
       </Card>}
-      <Card title="My engagements" action={<Link className="text-link" to="/engagements">View all <ArrowRight size={14}/></Link>}>
+      <Card title="My engagements" icon={FolderOpen} action={<Link className="text-link" to="/engagements">View all <ArrowRight size={14}/></Link>}>
         {engagements.data?.length ? <div className="record-list">{engagements.data.map(item=><Link key={item.id} to={'/engagements/'+item.id} className="record-row"><FolderOpen size={18}/><div><strong>{item.title}</strong><small>{item.code} · {item.audited_office}</small></div></Link>)}</div> :
           <Empty title="No assigned engagements"/>}
       </Card>
-      <Card title="Birthdays this month" action={<Link className="text-link" to="/employees">Directory <ArrowRight size={14}/></Link>}>
+      <Card title="Birthdays this month" icon={Cake} action={<Link className="text-link" to="/employees">Directory <ArrowRight size={14}/></Link>}>
         {birthdays.length ? <div className="record-list">{birthdays.map(person=><Link to="/employees" key={person.id} className="record-row"><Avatar name={person.full_name}/><div><strong>{person.full_name}</strong><small>{today.toFormat('MMMM')} {person.birth_day}</small></div><Cake size={18}/></Link>)}</div> : <Empty title="No shared birthdays this month"/>}
       </Card>
-      <Card title="Recent activity" action={<Link className="text-link" to="/notifications">Notifications <ArrowRight size={14}/></Link>}>
+      <Card title="Recent activity" icon={BellRing} action={<Link className="text-link" to="/notifications">Notifications <ArrowRight size={14}/></Link>}>
         {activity.data?.length ? <div className="record-list">{activity.data.map(item=><Link to={item.href} key={item.id} className="record-row"><BellRing size={18}/><div><strong>{item.title}</strong><small>{pretty(item.created_at)}</small></div></Link>)}</div> : <Empty title="No recent activity"/>}
       </Card>
     </div>
