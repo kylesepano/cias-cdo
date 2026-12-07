@@ -271,7 +271,15 @@ a.record-row:hover,button.record-row:hover { background: #f2f8f6; }
   .calendar-card .fc-list-event-title,.calendar-card .fc-event-title { overflow-wrap: anywhere; }
 }
 .work-filters { margin-bottom: 17px; }
-.reviewer-picker { display: grid; gap: 6px; min-width: 0; align-content: end; }
+.reviewer-combobox { position: relative; }
+.reviewer-combobox input:not([type=checkbox]) { padding-right: 32px; }
+.reviewer-combobox > svg { position: absolute; right: 11px; top: 50%; transform: translateY(-50%); pointer-events: none; }
+.reviewer-combobox ul { position: absolute; z-index: 2; inset: calc(100% + 4px) 0 auto; max-height: 190px; overflow-y: auto; padding: 4px; border: 1px solid var(--line); border-radius: 8px; background: #fff; box-shadow: 0 6px 18px #142c3224; }
+.reviewer-combobox li { padding: 6px 8px; border-radius: 5px; }
+.reviewer-combobox [role=option]:not([aria-disabled=true]) { cursor: pointer; }
+.reviewer-combobox [role=option]:not([aria-disabled=true]):hover, .reviewer-combobox [data-highlighted=true] { background: #edf6f3; }
+.reviewer-combobox [aria-selected=true] { font-weight: 700; }
+.reviewer-combobox [aria-disabled=true] { color: var(--muted); opacity: .65; }
 .leave-tabs { width: fit-content; flex-wrap: wrap; margin-bottom: 16px; }
 .leave-tabs .badge { min-width: 23px; padding-inline: 5px; justify-content: center; }
 .leave-heading { margin: 12px 0 3px; font-size: 1.04rem; font-weight: 750; }

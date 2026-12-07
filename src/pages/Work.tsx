@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
-import { ArrowLeft, CalendarDays, ChevronRight, ClipboardList, FolderOpen, GitBranch, LayoutGrid, List, Plus, Search, UsersRound } from 'lucide-react'
-import { useState } from 'react'
+import { ArrowLeft, CalendarDays, ChevronDown, ChevronRight, ClipboardList, FolderOpen, GitBranch, LayoutGrid, List, Plus, Search, UsersRound } from 'lucide-react'
+import { useEffect, useId, useState } from 'react'
 import { Link,Navigate,useParams,useSearchParams } from 'react-router-dom'
 import { can,db,now,pretty,rpc,statusNames,unwrap,useAction,useDirectory,useRows,values,type Engagement,type Person,type Profile,type Task } from '../data'
 import { Avatar,Busy,Button,Card,Dialog,Empty,ErrorText,Field,PageTitle,StaffPicker,Status } from '../ui/controls'
@@ -128,11 +128,65 @@ function EngagementEditor({personList,close}:{personList:Person[];close:()=>void
     <ErrorText issue={add.error}/><div className="dialog-actions wide"><Button variant="primary" type="submit" disabled={add.isPending}>Create engagement</Button></div>
   </form></Dialog>
 }
+function ReviewerPicker({people,assignees,value,onChange}:{people:Person[];assignees:string[];value:string;onChange:(id:string)=>void}) {
+  const id=useId()
+  const [open,setOpen]=useState(false)
+  const [search,setSearch]=useState<string|null>(null)
+  const [highlight,setHighlight]=useState('')
+  const options=[{id:'none',full_name:'No review required'},...people]
+  const matches=options.filter(person=>person.full_name.toLowerCase().includes(search?.trim().toLowerCase() || ''))
+  const enabled=matches.filter(person=>!assignees.includes(person.id))
+  const active=enabled.find(person=>person.id===highlight)
+  const optionId=(personId:string)=>id+'-'+personId
+  useEffect(()=>{
+    if (open && highlight) document.getElementById(id+'-'+highlight)?.scrollIntoView({block:'nearest'})
+  },[id,open,highlight])
+  const close=()=>{setOpen(false);setSearch(null);setHighlight('')}
+  const choose=(personId:string)=>{onChange(personId);close()}
+  return <div className="field reviewer-picker">
+    <label htmlFor={id}>Independent reviewer</label>
+    <div className="reviewer-combobox">
+      <input id={id} role="combobox" autoComplete="off" aria-autocomplete="list" aria-expanded={open}
+        aria-controls={id+'-options'} aria-activedescendant={open && active ? optionId(active.id) : undefined}
+        placeholder="Search or choose a reviewer" value={search ?? options.find(person=>person.id===value)?.full_name ?? ''}
+        onFocus={event=>{setOpen(true);event.currentTarget.select()}} onClick={()=>setOpen(true)} onBlur={close}
+        onChange={event=>{setSearch(event.target.value);setOpen(true);setHighlight('')}}
+        onKeyDown={event=>{
+          if (event.key==='ArrowDown' || event.key==='ArrowUp') {
+            event.preventDefault()
+            setOpen(true)
+            const current=enabled.findIndex(person=>person.id===highlight)
+            const next=event.key==='ArrowDown' ? Math.min(current+1,enabled.length-1) : current<0 ? enabled.length-1 : Math.max(0,current-1)
+            setHighlight(enabled[next]?.id || '')
+          } else if (event.key==='Enter' && open) {
+            event.preventDefault()
+            if (active || enabled[0]) choose((active || enabled[0]).id)
+          } else if (event.key==='Escape' && open) {
+            event.preventDefault()
+            event.stopPropagation()
+            close()
+          }
+        }}/>
+      <ChevronDown size={16} aria-hidden="true"/>
+      <ul id={id+'-options'} role="listbox" aria-label="Reviewers" hidden={!open}>
+        {matches.map(person=>{
+          const disabled=assignees.includes(person.id)
+          return <li key={person.id} id={optionId(person.id)} role="option" aria-selected={value===person.id}
+            aria-disabled={disabled || undefined} data-highlighted={active?.id===person.id || undefined}
+            onMouseDown={event=>event.preventDefault()} onClick={()=>{if(!disabled) choose(person.id)}}>
+            {person.full_name}
+          </li>
+        })}
+        {!matches.length && <li role="presentation" className="muted">No matching reviewers</li>}
+      </ul>
+    </div>
+  </div>
+}
+
 export function TaskEditor({user,defaultEngagement,project,close}:{user:Profile;defaultEngagement?:string;project?:Engagement;close:()=>void}) {
   const [engagement,setEngagement]=useState(project?.id || defaultEngagement || '')
   const [assignees,setAssignees]=useState<string[]>([])
   const [reviewer,setReviewer]=useState(can(user,'task:review') ? user.id : '')
-  const [reviewerSearch,setReviewerSearch]=useState('')
   const people=useDirectory(), workspaces=useWorkspaces(), members=useMembers(engagement)
   const parents=useRows<Task>('tasks')
   const selectedProject=project || workspaces.data?.find(row=>row.id===engagement && row.kind==='project')
@@ -146,8 +200,6 @@ export function TaskEditor({user,defaultEngagement,project,close}:{user:Profile;
     : peopleInSpace
   const reviewerValue=isProjectActivity && reviewer==='none' ? reviewer :
     !assignees.includes(reviewer) && eligibleReviewers.some(person=>person.id===reviewer) ? reviewer : ''
-  const reviewerOptions=isProjectActivity ? eligibleReviewers.filter(person=>person.id===reviewerValue ||
-    person.full_name.toLowerCase().includes(reviewerSearch.trim().toLowerCase())) : eligibleReviewers
   const create=useAction((input:Record<string,string>)=>rpc(isProjectActivity ? 'create_project_activity' : 'create_task',{data:{...input,engagement_id:engagement || null,parent_id:input.parent_id || null,
     reviewer_id:reviewerValue==='none' ? null : reviewerValue,starts_on:input.starts_on || null,due_on:input.due_on || null},assignees}),workKeys,close)
   return <Dialog title={project ? 'New activity' : 'New task'} close={close}><form className="form-grid" onSubmit={e=>{e.preventDefault();create.mutate(values(e.currentTarget))}}>
@@ -158,18 +210,12 @@ export function TaskEditor({user,defaultEngagement,project,close}:{user:Profile;
       {parents.data?.filter(item=>item.engagement_id===(engagement || null)).map(item=><option key={item.id} value={item.id}>{item.title}</option>)}</select></Field></>}
     <Field label="Start date"><input name="starts_on" type="date"/></Field><Field label="Due date"><input name="due_on" type="date"/></Field>
     <Field label="Priority"><select name="priority" defaultValue="normal">{['low','normal','high','urgent'].map(item=><option key={item}>{item}</option>)}</select></Field>
-    <div className="reviewer-picker">
-      {isProjectActivity && <label className="search"><Search size={16}/>
-        <input type="search" aria-label="Search reviewers" placeholder="Search reviewers"
-          value={reviewerSearch} onChange={event=>setReviewerSearch(event.target.value)}/>
-      </label>}
+    {isProjectActivity ? <ReviewerPicker people={eligibleReviewers} assignees={assignees} value={reviewerValue} onChange={setReviewer}/> :
       <Field label="Independent reviewer"><select name="reviewer_id" aria-label="Independent reviewer" required
         value={reviewerValue} onChange={event=>setReviewer(event.target.value)}>
         <option value="" disabled>Choose a reviewer</option>
-        {isProjectActivity && <option value="none">No review required</option>}
-        {reviewerOptions.map(person=><option key={person.id} disabled={assignees.includes(person.id)} value={person.id}>{person.full_name}</option>)}
-      </select></Field>
-    </div>
+        {eligibleReviewers.map(person=><option key={person.id} disabled={assignees.includes(person.id)} value={person.id}>{person.full_name}</option>)}
+      </select></Field>}
     <Field label="Description" wide><textarea name="description" rows={3}/></Field>
     <StaffPicker label={project ? 'Assign employees' : 'Assignees'} people={peopleInSpace} selected={assignees} setSelected={setAssignees}/>
     {project && <p className="muted wide">{assignees.length} selected. {projectManager && selectedProject?.kind==='project' ? 'Assigned employees and reviewers join the project team.' : 'Choose one or more project members.'}</p>}
