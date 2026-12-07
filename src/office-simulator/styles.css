@@ -74,7 +74,7 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .dashboard { display: grid; flex: 1; min-height: 0; grid-template-columns: minmax(0, 1fr) clamp(235px, 23cqi, 308px); grid-template-rows: minmax(0, 1fr); gap: 8px; }
 .dashboard-wide { grid-template-columns: minmax(0, 1fr); }
 .scene-card, .side-card { background: var(--paper); border: 1px solid #dce6dc; border-radius: 11px; overflow: hidden; box-shadow: 0 3px 12px #1c432708; min-width: 0; min-height: 0; }
-.scene-card { display: grid; grid-template-rows: minmax(0, 1fr) auto auto; }
+.scene-card { container: office-scene / inline-size; display: grid; grid-template-rows: minmax(0, 1fr) auto auto; }
 .viewport { position: relative; isolation: isolate; background: #e4ede4; min-height: 0; overflow: hidden; }
 .viewport:focus-visible { outline: 2px solid #388768; outline-offset: -2px; }
 .viewport canvas { touch-action: none; display: block; cursor: grab; }
@@ -298,14 +298,16 @@ button, a { -webkit-tap-highlight-color: transparent; }
   .scene-caption { left: 8px; top: 8px; }
   .entrance-status { left: 8px; top: 46px; }
   .view-tools { right: 8px; top: 8px; --camera-button-size: 30px; }
+  .view-hint { right: 8px; bottom: 7px; }
+  .object-card { z-index: 20; }
+}
+@container office-scene (max-width: 480px) {
   .sim-toolbar { padding: 3px 5px; gap: 4px; }
   .transport, .display-controls { gap: 4px; }
   .play-button { min-width: 70px; padding: 7px; font-size: 12px; }
   .speed-set button { min-width: 24px; font-size: 12px; }
   .display-button { min-width: 28px; padding: 4px; justify-content: center; }
   .display-button > span:not(.name-icon) { display: none; }
-  .view-hint { right: 8px; bottom: 7px; }
-  .object-card { z-index: 20; }
 }
 @media (pointer: coarse) { .view-hint { display: none; } }
 @media (max-height: 530px) {
