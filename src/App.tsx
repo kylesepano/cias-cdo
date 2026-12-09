@@ -35,11 +35,12 @@ const identity=z.object({username:z.string().trim().toLowerCase().regex(/^[a-z0-
 const nav = [
   {title:'WORKSPACE',items:[
     {href:'/dashboard',label:'Dashboard',icon:LayoutDashboard},{href:'/',label:'Calendar',icon:CalendarDays},
-    {href:'/events',label:'Events',icon:List},{href:'/office-simulator',label:'Office Simulator',icon:Box},
+    {href:'/office-simulator',label:'Office Simulator',icon:Box},
     {href:'/projects',label:'Projects',icon:FolderOpen},{href:'/tasks',label:'My Tasks',icon:ClipboardList},
     {href:'/engagements',label:'Audit Engagements',icon:FolderOpen},
   ]},
   {title:'OFFICE',items:[
+    {href:'/events',label:'Events',icon:List},
     {href:'/messages',label:'Messages',icon:MessageSquare},{href:'/announcements',label:'Announcements',icon:Megaphone},
     {href:'/leave',label:'Leave',icon:Umbrella},{href:'/employees',label:'Employees',icon:UsersRound},
     {href:'/reports',label:'Reports',icon:FileChartColumn},
