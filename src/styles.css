@@ -310,6 +310,31 @@ a.record-row:hover,button.record-row:hover { background: #f2f8f6; }
   .calendar-card .fc-list-event-title,.calendar-card .fc-event-title { overflow-wrap: anywhere; }
 }
 .work-filters { margin-bottom: 15px; padding: 10px; border-radius: 12px; border: 1px solid var(--line); background: #f9fcf9; }
+.event-list-filters .search { flex: 1 1 220px; max-width: 340px; }
+.event-list-head,.event-list-row { display: grid; align-items: center; grid-template-columns: minmax(180px,2fr) minmax(104px,1fr) minmax(74px,.7fr) 175px; gap: 12px; padding: 11px 12px; }
+.event-list-head { border: 1px solid var(--line); border-bottom: 0; border-radius: 10px 10px 0 0; background: #edf4ee; color: var(--muted); font-size: .76rem; font-weight: 720; }
+.event-list { list-style: none; border: 1px solid var(--line); border-radius: 0 0 10px 10px; }
+.event-list-row { font-size: .85rem; }
+.event-list-row + .event-list-row { border-top: 1px solid var(--line); }
+.event-list-row:nth-child(even) { background: #f9fcf9; }
+.event-list-row > div { min-width: 0; }
+.event-title-link { font-weight: 740; overflow-wrap: anywhere; }
+.event-title-link:hover { color: var(--teal-dark); text-decoration: underline; }
+.event-list-row small { display: block; margin-top: 3px; color: var(--muted); overflow-wrap: anywhere; }
+.event-list-name i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-inline-end: 5px; }
+.event-list-actions { gap: 5px; }
+.event-list-pagination { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding-top: 12px; color: var(--muted); font-size: .82rem; }
+@media (max-width: 980px) {
+  .event-list-head { display: none; }
+  .event-list { border-radius: 10px; }
+  .event-list-row { grid-template-columns: minmax(0,1fr) auto; gap: 9px; }
+  .event-list-actions { justify-content: flex-end; }
+}
+@media (max-width: 480px) {
+  .event-list-filters .search { max-width: none; }
+  .event-list-name,.event-list-actions { grid-column: 1/-1; }
+  .event-list-actions { justify-content: flex-start; }
+}
 .reviewer-combobox { position: relative; }
 .reviewer-combobox input:not([type=checkbox]) { padding-right: 32px; }
 .reviewer-combobox > svg { position: absolute; right: 11px; top: 50%; transform: translateY(-50%); pointer-events: none; }

@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import type { Session } from '@supabase/supabase-js'
 import { useQuery,useQueryClient } from '@tanstack/react-query'
-import { ArrowRight, Bell, Box, CalendarDays, ChevronDown, ClipboardList, Eye, EyeOff, FileChartColumn, FolderOpen, LayoutDashboard, LockKeyhole, LogOut, Megaphone, Menu, MessageSquare, Settings as SettingsIcon, Shield, Umbrella, UsersRound, X } from 'lucide-react'
+import { ArrowRight, Bell, Box, CalendarDays, ChevronDown, ClipboardList, Eye, EyeOff, FileChartColumn, FolderOpen, LayoutDashboard, List, LockKeyhole, LogOut, Megaphone, Menu, MessageSquare, Settings as SettingsIcon, Shield, Umbrella, UsersRound, X } from 'lucide-react'
 import { lazy,Suspense,useEffect,useRef,useState,type ReactNode } from 'react'
 import { useForm } from 'react-hook-form'
 import { Link,NavLink,Navigate,Route,Routes,useLocation } from 'react-router-dom'
@@ -13,6 +13,7 @@ import { NotificationList } from './ui/NotificationList'
 const Dashboard=lazy(()=>import('./pages/Dashboard'))
 const OfficeSimulator=lazy(()=>import('./office-simulator/CiasOffice'))
 const Calendar=lazy(()=>import('./pages/Calendar'))
+const Events=lazy(()=>import('./pages/Events'))
 const SignedOutCalendar=lazy(()=>import('./pages/SignedOutCalendar'))
 const Messages=lazy(()=>import('./pages/Messages'))
 const Tasks=lazy(()=>import('./pages/Work').then(module=>({default:module.Tasks})))
@@ -34,7 +35,7 @@ const identity=z.object({username:z.string().trim().toLowerCase().regex(/^[a-z0-
 const nav = [
   {title:'WORKSPACE',items:[
     {href:'/dashboard',label:'Dashboard',icon:LayoutDashboard},{href:'/',label:'Calendar',icon:CalendarDays},
-    {href:'/office-simulator',label:'Office Simulator',icon:Box},
+    {href:'/events',label:'Events',icon:List},{href:'/office-simulator',label:'Office Simulator',icon:Box},
     {href:'/projects',label:'Projects',icon:FolderOpen},{href:'/tasks',label:'My Tasks',icon:ClipboardList},
     {href:'/engagements',label:'Audit Engagements',icon:FolderOpen},
   ]},
@@ -80,6 +81,7 @@ export default function App() {
   </AuthLayout>
   return <Shell user={user}><Suspense fallback={<Busy/>}><Routes>
     <Route index element={<Calendar user={user}/>}/><Route path="/calendar" element={<Navigate to="/" replace/>}/>
+    <Route path="/events" element={<Events user={user}/>}/>
     <Route path="/office-simulator" element={<OfficeSimulator user={user}/>}/>
     <Route path="/dashboard" element={<Dashboard user={user}/>}/>
     <Route path="/tasks" element={<Tasks user={user}/>}/><Route path="/engagements" element={<Engagements user={user}/>}/>

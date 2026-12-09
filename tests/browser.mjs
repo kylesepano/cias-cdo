@@ -20,6 +20,7 @@ const channel=process.env.CIAS_BROWSER_CHANNEL || 'msedge'
 let browser
 let privateEvent
 let recurringEvent
+let sharedEvent
 try {
   const event=await service.from('calendar_events').insert({
     title:'QA private calendar '+token,category_id:'activity',starts_at:new Date().toISOString(),
@@ -34,6 +35,11 @@ try {
   }).select('id,title').single()
   assert.equal(series.error,null,series.error?.message)
   recurringEvent=series.data
+  const shared=await service.from('calendar_events').insert({
+    title:'QA shared calendar '+token,category_id:'activity',starts_at:new Date().toISOString(),visibility:'office',
+  }).select('id,title').single()
+  assert.equal(shared.error,null,shared.error?.message)
+  sharedEvent=shared.data
   browser=await chromium.launch({channel,headless:true})
   const page=await browser.newPage({viewport:{width:1440,height:960}})
   const errors=[]
@@ -84,7 +90,36 @@ try {
   await page.getByRole('dialog').getByText(/4:50 PM/i).waitFor()
   await page.keyboard.press('Escape')
   await page.getByRole('dialog').waitFor({state:'hidden'})
+  await page.getByRole('link',{name:'Events list',exact:true}).click()
+  await page.getByRole('heading',{name:'Events',exact:true}).waitFor()
+  const rows=page.getByRole('list',{name:'Saved events'})
+  const search=page.getByRole('searchbox',{name:'Search events'})
+  await search.fill(token)
+  await rows.getByText(recurringEvent.title,{exact:true}).waitFor()
+  const readOnly=rows.getByRole('listitem').filter({hasText:sharedEvent.title})
+  assert.equal(await readOnly.getByRole('button').count(),0)
+  const recurrence=page.getByRole('combobox',{name:'Event recurrence'})
+  await recurrence.selectOption('recurring')
+  await rows.getByText(privateEvent.title,{exact:true}).waitFor({state:'hidden'})
+  await rows.getByRole('button',{name:'Edit series',exact:true}).waitFor()
+  await recurrence.selectOption('')
+  const privateRow=rows.getByRole('listitem').filter({hasText:privateEvent.title})
+  await privateRow.getByRole('button',{name:'Edit event',exact:true}).click()
+  const editor=page.getByRole('dialog',{name:'Edit event',exact:true})
+  const updatedTitle=privateEvent.title+' edited'
+  await editor.getByLabel('Title',{exact:true}).fill(updatedTitle)
+  await editor.getByRole('button',{name:'Save event',exact:true}).click()
+  const updatedRow=rows.getByRole('listitem').filter({hasText:updatedTitle})
+  await updatedRow.waitFor()
+  await updatedRow.getByRole('button',{name:'Remove',exact:true}).click()
+  const removal=page.getByRole('dialog',{name:'Remove event?',exact:true})
+  await removal.getByRole('button',{name:'Keep event',exact:true}).click()
+  await updatedRow.getByRole('button',{name:'Remove',exact:true}).click()
+  await removal.getByRole('button',{name:'Remove event',exact:true}).click()
+  await updatedRow.waitFor({state:'hidden'})
   await page.setViewportSize({width:390,height:844})
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth),false)
+  await screenshot('event-list-mobile')
   await page.getByRole('button',{name:'Open navigation'}).click()
   await page.getByRole('dialog').getByRole('link',{name:'Dashboard'}).click()
   await page.getByRole('heading',{name:'Welcome, QA.'}).waitFor()
@@ -98,10 +133,10 @@ try {
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth),false)
   await screenshot('calendar-home-mobile')
   assert.deepEqual(errors,[])
-  console.log('Browser checks passed: signed-out calendar privacy, sign-in, staff calendar, dashboard, and mobile navigation.')
+  console.log('Browser checks passed: calendar privacy, sign-in, calendar and event list, edit/removal, dashboard, and mobile navigation.')
 } finally {
   await browser?.close()
-  for (const event of [privateEvent,recurringEvent].filter(Boolean)) {
+  for (const event of [privateEvent,recurringEvent,sharedEvent].filter(Boolean)) {
     const removedEvent=await service.from('calendar_events').delete().eq('id',event.id)
     assert.equal(removedEvent.error,null,removedEvent.error?.message)
   }
@@ -109,6 +144,8 @@ try {
   assert.equal(deactivate.error,null,deactivate.error?.message)
   const inbox=await service.from('notifications').delete().eq('recipient_id',id)
   assert.equal(inbox.error,null,inbox.error?.message)
+  const eventHistory=await service.from('activity_logs').delete().eq('actor_id',id).eq('entity','event')
+  assert.equal(eventHistory.error,null,eventHistory.error?.message)
   const removed=await service.auth.admin.deleteUser(id)
   assert.equal(removed.error,null,removed.error?.message)
 }

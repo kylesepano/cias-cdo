@@ -1,11 +1,24 @@
 import { useQuery } from '@tanstack/react-query'
-import { db,unwrap } from './data'
+import { can,db,rpc,unwrap,useAction,type Engagement,type Profile } from './data'
 import type { Category, EventRow, ExceptionRow } from './recurrence'
 
 export const useCategories = () => useQuery({
   queryKey:['event_categories'],
   queryFn:() => unwrap<Category[]>(db.from('event_categories').select('*').order('sort_order')),
 })
+
+export const calendarMutationKeys = ['calendar_events','event_exceptions','event_attendees','event_rsvps','event_history','notifications','reports']
+
+export const canEditCalendarEvent = (user:Profile,event:EventRow) => !event.managed_leave &&
+  (event.owner_id===user.id || event.visibility==='office' && can(user,'calendar:manage'))
+
+export const useCalendarWorkspaces = () => useQuery({
+  queryKey:['audit_engagements'],
+  queryFn:() => unwrap<Engagement[]>(db.from('audit_engagements').select('*').order('title')),
+})
+
+export const useRemoveCalendarEvent = (done:()=>void) =>
+  useAction((id:string)=>rpc('remove_event',{target:id}),calendarMutationKeys,done)
 
 export async function pages<T>(fetchPage:(start:number,end:number) => PromiseLike<{data:unknown;error:{message:string}|null}>) {
   const result:T[] = []
@@ -15,6 +28,12 @@ export async function pages<T>(fetchPage:(start:number,end:number) => PromiseLik
     if (rows.length<500) return result
   }
 }
+
+export const useCalendarEventList = () => useQuery({
+  queryKey:['calendar_events','list'],
+  queryFn:() => pages<EventRow>((a,b) => db.from('calendar_events').select('*')
+    .order('updated_at',{ascending:false}).order('id').range(a,b)),
+})
 
 export const readEvents = (start:string,end:string,officeHolidays = false) =>
   pages<EventRow>((a,b) => {

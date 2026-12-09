@@ -1,16 +1,14 @@
-import { DateTime } from 'luxon'
 import { useQuery } from '@tanstack/react-query'
-import { BookOpen, Building2, Cake, CalendarDays, CalendarPlus, Clock3, Download, Flag, MapPin, Plane, Sparkles, Sun, Upload, UsersRound } from 'lucide-react'
+import { BookOpen, Building2, Cake, CalendarDays, CalendarPlus, Clock3, Download, Flag, List, MapPin, Plane, Sparkles, Sun, Upload, UsersRound } from 'lucide-react'
 import { useState,type FormEvent } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link,useSearchParams } from 'react-router-dom'
 import Papa from 'papaparse'
-import { can,day,db,localInput,now,pickerValue,rpc,unwrap,useAction,useDirectory,values,ZONE,type Engagement,type Profile } from '../data'
-import { birthdayEvents,buildRule,expandEvents,recurrenceEditorFields,weekdays,weekdayLabels,type Category,type EventRow,type ExceptionRow,type Occurrence } from '../recurrence'
-import { Busy,Button,Dialog,Empty,ErrorText,Field,PageTitle,StaffPicker } from '../ui/controls'
+import { can,day,db,localInput,now,pickerValue,rpc,unwrap,useAction,useDirectory,values,type Profile } from '../data'
+import { birthdayEvents,expandEvents,type Category,type EventRow,type ExceptionRow,type Occurrence } from '../recurrence'
+import { Busy,Button,Dialog,Empty,ErrorText,Field,PageTitle } from '../ui/controls'
 import { CalendarBoard,initialCalendarRange } from '../ui/CalendarBoard'
-import { pages,useCategories,useEvents,useExceptions } from '../calendar-data'
-
-const invalidate = ['calendar_events','event_exceptions','event_attendees','event_rsvps','event_history','notifications']
+import { calendarMutationKeys as invalidate,canEditCalendarEvent,pages,useCalendarWorkspaces,useCategories,useEvents,useExceptions } from '../calendar-data'
+import { EventEditor } from '../ui/CalendarEventEditor'
 const icons = {calendar:CalendarDays,cake:Cake,users:UsersRound,building:Building2,plane:Plane,flag:Flag,book:BookOpen,sun:Sun,sparkles:Sparkles}
 
 function linkedOccurrence(event:EventRow, exceptions:ExceptionRow[], occurrence:string|null):Occurrence|undefined {
@@ -40,7 +38,7 @@ export default function Calendar({user}:{user:Profile}) {
   const events = useEvents(windowDates[0],windowDates[1]), exceptions = useExceptions()
   const linkedEvent = useQuery({queryKey:['calendar_events','detail',eventId],enabled:!!eventId,
     queryFn:()=>unwrap<EventRow|null>(db.from('calendar_events').select('*').eq('id',eventId!).maybeSingle())})
-  const engagements = useQuery({queryKey:['audit_engagements'],queryFn:() => unwrap<Engagement[]>(db.from('audit_engagements').select('*').order('title'))})
+  const engagements = useCalendarWorkspaces()
   const items = expandEvents([...(events.data || []),...birthdayEvents(people.data || [])],exceptions.data || [],...windowDates)
     .filter(item => (!filter || item.event.category_id===filter) && (!scope || item.event.engagement_id===scope))
   const linked = eventId && linkedEvent.data && exceptions.data &&
@@ -51,6 +49,7 @@ export default function Calendar({user}:{user:Profile}) {
     if (eventId) setParams({}, {replace:true})
   }
   return <><PageTitle title="Calendar" icon={CalendarDays} description="Office events, scheduled duties, and approved leave.">
+    <Button asChild><Link to="/events"><List size={16}/> Events list</Link></Button>
     {can(user,'calendar:manage') && <Button onClick={() => setImporting(true)}><Upload size={16}/> Import CSV</Button>}
     <Button variant="primary" onClick={() => setEditor('new')}><CalendarPlus size={17}/> New event</Button>
   </PageTitle>
@@ -71,88 +70,16 @@ export default function Calendar({user}:{user:Profile}) {
       <><ErrorText issue={linkedEvent.error || exceptions.error}/><Empty title="Event unavailable"/></>}
   </Dialog>}
   {editor && <EventEditor event={editor==='new' ? null : editor} user={user} categories={categories.data || []}
-    engagements={engagements.data || []} close={() => setEditor(null)}/>}
+    close={() => setEditor(null)}/>}
   {importing && <ImportEvents categories={categories.data || []} close={() => setImporting(false)}/>}
   </>
 }
 
-function EventEditor({event,user,categories,engagements,close}:{event:EventRow|null;user:Profile;categories:Category[];engagements:Engagement[];close:()=>void}) {
-  const parts = event ? recurrenceEditorFields(event.rrule,event.starts_at) : {}
-  const [repeat,setRepeat] = useState(parts.BYSETPOS ? 'monthly_nth' : parts.FREQ?.toLowerCase() || 'never')
-  const [endType,setEndType] = useState(parts.COUNT ? 'count' : parts.UNTIL ? 'date' : 'never')
-  const [days,setDays] = useState(parts.BYDAY?.split(',') || [])
-  const [allDay,setAllDay] = useState(event?.all_day || false)
-  const [visibility,setVisibility] = useState(event?.visibility || (can(user,'calendar:manage') ? 'office' : 'private'))
-  const people = useDirectory()
-  const existing = useQuery({queryKey:['event_attendees',event?.id],enabled:!!event,
-    queryFn:() => unwrap<{user_id:string}[]>(db.from('event_attendees').select('user_id').eq('event_id',event!.id))})
-  const [draft,setDraft] = useState<string[]|null>(null)
-  const attendees = draft ?? (existing.data || []).map(row => row.user_id)
-  const action = useAction(async (data:Record<string,string>) => {
-    const end = data.ends ? (allDay ? day(data.ends).plus({days:1}).toUTC().toISO() : pickerValue(data.ends)) : allDay ? day(data.starts).plus({days:1}).toUTC().toISO() : null
-    if (end && day(end)<=day(data.starts)) throw new Error(allDay ? 'The last day must be on or after the start date.' : 'The end time must be after the start time.')
-    return rpc('save_event',{target:event?.id ?? null,data:{title:data.title,description:data.description,location:data.location,
-      meeting_url:data.meeting_url,category_id:data.category_id,starts_at:pickerValue(data.starts),ends_at:end,all_day:allDay,
-      visibility,engagement_id:visibility==='engagement' ? data.engagement_id : null,rrule:buildRule({...data,repeat,end_type:endType},days)},
-      attendees:visibility==='private' ? [] : attendees})
-  },invalidate,close)
-  const remove = useAction(() => rpc('remove_event',{target:event!.id}),invalidate,close)
-  const inputType = allDay ? 'date' : 'datetime-local'
-  const start = localInput(event?.starts_at || now().startOf('hour').plus({hours:1}).toISO(),allDay)
-  const lastDay = allDay && event?.ends_at ? day(event.ends_at).minus({days:1}).toISODate() : null
-  const defaultEnd = allDay ? lastDay===start ? '' : lastDay || '' : localInput(event?.ends_at)
-  return <Dialog title={event ? 'Edit event series' : 'New event'} close={close}>
-    <form className="form-grid" onSubmit={e => { e.preventDefault(); action.mutate(values(e.currentTarget)) }}>
-      <Field label="Title" wide><input name="title" required maxLength={160} defaultValue={event?.title}/></Field>
-      <Field label="Category"><select name="category_id" defaultValue={event?.category_id || 'activity'}>{categories.filter(c => c.id!=='leave').map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>
-      <Field label="Visibility"><select value={visibility} onChange={e=>setVisibility(e.target.value)}>
-        <option value="private">Private</option>{can(user,'calendar:manage') && <><option value="office">Office</option><option value="selected">Selected employees</option></>}
-        {can(user,'engagement:create') && <option value="engagement">Engagement members</option>}</select></Field>
-      {visibility==='engagement' && <Field label="Engagement" wide><select name="engagement_id" required defaultValue={event?.engagement_id || ''}>
-        <option value="" disabled>Choose an engagement</option>{engagements.map(item => <option value={item.id} key={item.id}>{item.title}</option>)}</select></Field>}
-      <label className="check wide"><input type="checkbox" checked={allDay} onChange={e=>setAllDay(e.target.checked)}/> All-day event</label>
-      <Field label={allDay ? 'Start date' : 'Starts (Philippine time)'}><input key={inputType+'start'} name="starts" type={inputType} required
-        defaultValue={start}/></Field>
-      <Field label={allDay ? 'Last day (optional)' : 'Ends (optional)'}><input key={inputType+'end'} name="ends" type={inputType} defaultValue={defaultEnd}/></Field>
-      <Field label="Location"><input name="location" defaultValue={event?.location}/></Field>
-      <Field label="Meeting link"><input name="meeting_url" type="url" placeholder="https://" defaultValue={event?.meeting_url || ''}/></Field>
-      <Field label="Description" wide><textarea name="description" rows={2} defaultValue={event?.description}/></Field>
-      <Field label="Repeats"><select value={repeat} onChange={e=>setRepeat(e.target.value)}>
-        <option value="never">Never</option><option value="daily">Daily</option><option value="weekly">Weekly</option>
-        <option value="monthly">Monthly on a date</option><option value="monthly_nth">Monthly on a weekday</option><option value="yearly">Yearly</option>
-      </select></Field>
-      {repeat!=='never' && <>
-        <Field label="Repeat every (periods)"><input name="interval" type="number" min={1} max={365} defaultValue={parts.INTERVAL || 1} required/></Field>
-        {(repeat==='daily' || repeat==='weekly') && <fieldset className="wide weekday-picker"><legend>{repeat==='daily' ? 'Limit to weekdays (optional)' : 'Weekdays (defaults to the start day)'}</legend>
-          {weekdays.map((code,i) => <label key={code}><input type="checkbox" checked={days.includes(code)} onChange={e=>setDays(e.target.checked ? [...days,code] : days.filter(dayCode=>dayCode!==code))}/>{weekdayLabels[i]}</label>)}</fieldset>}
-        {repeat==='monthly' && <Field label="Day of month (shorter months are skipped)" wide><input name="monthday" type="number" min={1} max={31} defaultValue={parts.BYMONTHDAY} placeholder="Use start date"/></Field>}
-        {repeat==='monthly_nth' && <>
-          <Field label="Week of the month"><select name="position" defaultValue={parts.BYSETPOS || '-1'}>
-            {['First','Second','Third','Fourth','Last'].map((label,i) => <option key={label} value={i===4 ? -1 : i+1}>{label}</option>)}</select></Field>
-          <Field label="Weekday"><select name="weekday" defaultValue={parts.BYDAY || 'FR'}>{weekdays.map((code,i)=><option key={code} value={code}>{weekdayLabels[i]}</option>)}</select></Field>
-        </>}
-        {repeat==='yearly' && <><Field label="Month (defaults to start month)"><input name="yearmonth" type="number" min={1} max={12} defaultValue={parts.BYMONTH}/></Field>
-          <Field label="Day (defaults to start day)"><input name="yearday" type="number" min={1} max={31} defaultValue={parts.BYMONTHDAY}/></Field></>}
-        <Field label="Series ends"><select value={endType} onChange={e=>setEndType(e.target.value)}><option value="never">Never</option><option value="count">After a number of dates</option><option value="date">On a date</option></select></Field>
-        {endType==='count' && <Field label="Number of dates"><input name="occurrence_count" type="number" min={1} max={10000} required defaultValue={parts.COUNT}/></Field>}
-        {endType==='date' && <Field label="Final date"><input name="until" type="date" required defaultValue={parts.UNTIL ?
-          DateTime.fromFormat(parts.UNTIL,"yyyyMMdd'T'HHmmss'Z'",{zone:'UTC'}).setZone(ZONE).toISODate() || undefined : undefined}/></Field>}
-      </>}
-      {visibility!=='private' && <StaffPicker label="Invite attendees" people={people.data || []} selected={attendees} setSelected={setDraft}/>}
-      {event?.rrule && <p className="muted wide">Changing the start or recurrence pattern clears previous occurrence exceptions and responses.</p>}
-      <ErrorText issue={action.error || remove.error || existing.error}/>
-      <div className="dialog-actions wide">
-        {event && <Button variant="danger" disabled={remove.isPending} onClick={() => { if (window.confirm('Delete this event and all its dates?')) remove.mutate() }}>Delete event</Button>}
-        <Button type="submit" variant="primary" disabled={action.isPending || existing.isPending && !!event}>Save event</Button>
-      </div>
-    </form>
-  </Dialog>
-}
 function EventDetails({item,user,people,category,close,edit}:{item:Occurrence;user:Profile;people:{id:string;full_name:string}[];category?:Category;close:()=>void;edit:()=>void}) {
   const event = item.event
   const birthday = event.id.startsWith('birthday-')
   const [editing,setEditing] = useState(false)
-  const editor = !event.managed_leave && !birthday && (event.owner_id===user.id || event.visibility==='office' && can(user,'calendar:manage'))
+  const editor = !birthday && canEditCalendarEvent(user,event)
   const history = useQuery({queryKey:['event_history',event.id],enabled:editor,
     queryFn:() => rpc<{id:number;action:string;created_at:string}[]>('event_history',{target:event.id})})
   const invitees = useQuery({queryKey:['event_attendees',event.id],enabled:!birthday,
