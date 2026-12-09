@@ -104,7 +104,12 @@ try {
     assert.doesNotMatch(body,/\{\{\w+\}\}|AGIS|DACALOS/)
     assert.match(body,annex==='A' ? /Reviewed controls &amp; prepared documentation/ : /Discussed the documented controls/)
     if (annex==='A') assert.match(body,/Confirm record availability before the next review/)
-    if (annex==='B') assert.match(body,/>Thu</)
+    if (annex==='B') {
+      assert.match(body,/>Oct 1</)
+      assert.match(body,/>Oct 30</)
+      assert.doesNotMatch(body,/>Oct 3</)
+      assert.match(body,/>Oct 8<.*?>Thu<.*?Discussed the documented controls/s)
+    }
   }
   console.log('Verified private saved drafts, reload, revision protection, and both Word exports in Edge.')
 } finally {

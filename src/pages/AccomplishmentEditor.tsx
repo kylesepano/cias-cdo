@@ -1,8 +1,9 @@
 import { useMutation,useQuery,useQueryClient } from '@tanstack/react-query'
 import { Download,FileText,Plus,Save,Trash2 } from 'lucide-react'
 import { useEffect,useState } from 'react'
-import { draftSchema,emptyActivity,emptyTask,startingDraft,type AccomplishmentDraft,type Annex,type ApprovedTask,type ReportPeriod,type SavedAccomplishment } from '../accomplishments'
-import { db,rpc,unwrap,type Profile } from '../data'
+import { detailedActivityRows,draftSchema,emptyActivity,emptyTask,startingDraft,type AccomplishmentDraft,type Annex,type ApprovedTask,type ReportPeriod,type ReportRow,type SavedAccomplishment } from '../accomplishments'
+import { pages,readEvents,readExceptions } from '../calendar-data'
+import { day,db,rpc,unwrap,type Profile } from '../data'
 import { Busy,Button,Card,ErrorText,Field } from '../ui/controls'
 
 export default function AccomplishmentEditor({user,period,onDirty}:{user:Profile;period:ReportPeriod;onDirty:(dirty:boolean)=>void}) {
@@ -54,7 +55,17 @@ function Editor({user,period,onDirty,revision,initial}:{
   })
   const download=useMutation({mutationFn:async (target:Annex)=>{
     const {downloadAccomplishment}=await import('../accomplishment-word')
-    await downloadAccomplishment(target,draftSchema.parse(content),period)
+    const draft=draftSchema.parse(content)
+    if (target==='A') return downloadAccomplishment(target,draft,period)
+
+    const start=day(period.from_date).toUTC().toISO()!
+    const end=day(period.to_date).plus({days:1}).toUTC().toISO()!
+    const [records,holidays,exceptions]=await Promise.all([
+      pages<ReportRow>((from,to)=>db.rpc('detailed_activity_records',period).range(from,to)),
+      readEvents(start,end,true),
+      readExceptions(),
+    ])
+    await downloadAccomplishment(target,draft,period,detailedActivityRows(period,draft.activities,records,holidays,exceptions))
   }})
   const set=<K extends keyof AccomplishmentDraft,>(key:K,value:AccomplishmentDraft[K])=>setContent(current=>({...current,[key]:value}))
   const short=(key:'employee'|'position'|'division'|'preparedOn'|'reviewer'|'reviewerPosition'|'completed'|'ongoing',label:string,type='text')=>
@@ -121,7 +132,7 @@ function Editor({user,period,onDirty,revision,initial}:{
           <h3 id="draft-activities">Detailed activities</h3>
           <Button size="small" onClick={()=>set('activities',[...content.activities,emptyActivity()])} disabled={content.activities.length>=365}><Plus size={15}/> Add activity</Button>
         </div>
-        <p className="muted">Approved tasks use the reported completion date. You can adjust the date in this draft.</p>
+        <p className="muted">The Word download adds visible tasks, Office report records you can access, and blank rows for working days without entries. Add your own activities below.</p>
         {content.activities.map((row,index)=><fieldset className="form-grid draft-row draft-activity" key={index}>
           <legend>Activity {index+1}</legend>
           <Field label="Activity date"><input type="date" value={row.date}

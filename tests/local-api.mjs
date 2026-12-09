@@ -49,7 +49,7 @@ async function provision(name,capabilities=[],locked=false) {
 
 test('Supabase Auth, direct API RLS, and persisted CIAS workflows',async t=>{
   try {
-    const head=await provision('head',['task:create','task:review','engagement:create','leave:approve','calendar:manage','notices:manage'])
+    const head=await provision('head',['task:create','task:review','engagement:create','leave:approve','calendar:manage','notices:manage','reports:view'])
     const member=await provision('member',[],true)
     const outsider=await provision('outside',['directory:edit'])
     await t.test('public signup is closed, login errors are generic, and a temporary password gates office data',async()=>{
@@ -196,6 +196,10 @@ test('Supabase Auth, direct API RLS, and persisted CIAS workflows',async t=>{
         const block=(await ok(rows(outsider.api,'calendar_events').eq('id',detail.calendar_event_id)))[0]
         assert.equal(block.all_day,false)
         assert.equal(Date.parse(block.ends_at)-Date.parse(block.starts_at),90*60_000)
+        const reportDays={from_date:request.first_day,to_date:request.first_day}
+        const visibleLeave=(await rpc(head.api,'detailed_activity_records',reportDays)).find(row=>row.reference===block.title)
+        assert.deepEqual(visibleLeave,{kind:'Leave',reference:block.title,record_date:request.first_day,status:'Approved'})
+        assert.ok(!(await rpc(outsider.api,'detailed_activity_records',reportDays)).some(row=>row.reference===block.title))
         const simulatorLeaveCount=()=>Number(sql(`begin;
           insert into public.office_simulator(id,version,data)
             values(1,1,jsonb_build_object('staff',jsonb_build_array(jsonb_build_object('employeeId','${member.id}'))))
@@ -268,6 +272,11 @@ test('Supabase Auth, direct API RLS, and persisted CIAS workflows',async t=>{
       const sourceRange={staff_id:member.id,from_date:'2000-01-01',to_date:'2099-12-31'}
       assert.ok((await rpc(member.api,'accomplishment_draft',sourceRange)).some(row=>row.task_title===data.title))
       assert.deepEqual(await rpc(outsider.api,'accomplishment_draft',sourceRange),[])
+      const range={from_date:completed.work_completed_on,to_date:completed.work_completed_on}
+      const detailed=await rpc(member.api,'detailed_activity_records',range)
+      assert.ok(detailed.some(row=>row.reference===data.title && row.status==='completed'))
+      assert.ok(detailed.some(row=>row.reference==='Prepare audit report draft' && row.status==='todo'))
+      assert.deepEqual(await rpc(outsider.api,'detailed_activity_records',range),[])
       await rpc(head.api,'set_engagement_members',{target:engagement,members:[]})
       assert.equal((await ok(rows(member.api,'tasks').eq('id',task))).length,0)
     })

@@ -1,8 +1,10 @@
 import { z } from 'zod'
-import { day,now,type Profile } from './data'
+import { day,now,statusNames,type Profile } from './data'
+import { expandEvents,type EventRow,type ExceptionRow } from './recurrence'
 
 export type ReportPeriod = {from_date:string;to_date:string}
 export type ApprovedTask = {task_title:string;engagement_code:string|null;approved_on:string;approval_note:string|null;completed_on:string}
+export type ReportRow = {kind:string;reference:string;record_date:string;status:string}
 export type Annex = 'A'|'B'
 
 const short=z.string().max(160)
@@ -19,6 +21,49 @@ export type AccomplishmentDraft = z.infer<typeof draftSchema>
 export type SavedAccomplishment = {period_start:string;period_end:string;revision:number;updated_at:string;content:unknown}
 export const emptyTask=():AccomplishmentDraft['tasks'][number]=>({task:'',target:'',actual:'',remarks:''})
 export const emptyActivity=():AccomplishmentDraft['activities'][number]=>({date:'',activity:''})
+
+export function detailedActivityRows(period:ReportPeriod, draft:AccomplishmentDraft['activities'],
+  records:ReportRow[], holidays:EventRow[], exceptions:ExceptionRow[]) {
+  const from=day(period.from_date)
+  const through=day(period.to_date)
+  const end=through.plus({days:1})
+  const closed=new Set<string>()
+  // Calendar recurrence expansion accepts windows of at most 95 days.
+  for (let start=from; start<end;) {
+    const next=start.plus({days:90})
+    const stop=next<end ? next : end
+    for (const holiday of expandEvents(holidays,exceptions,start.toUTC().toISO()!,stop.toUTC().toISO()!)) {
+      const first=day(holiday.start).startOf('day')
+      const last=holiday.end ? day(holiday.end).minus({milliseconds:1}).startOf('day') : first
+      for (let date=first<start ? start : first; date<=last && date<stop; date=date.plus({days:1})) {
+        closed.add(date.toISODate()!)
+      }
+    }
+    start=stop
+  }
+
+  const byDate=new Map<string,string[]>()
+  for (let date=from; date<=through; date=date.plus({days:1})) {
+    const iso=date.toISODate()!
+    if (date.weekday<=5 && !closed.has(iso)) byDate.set(iso,[])
+  }
+  const add=(date:string, activity:string)=>{
+    const lines=byDate.get(date) ?? []
+    if (activity.trim()) lines.push(activity)
+    byDate.set(date,lines)
+  }
+  const assignments=new Set<string>()
+  for (const row of records) {
+    const status=statusNames[row.status] || row.status
+    add(row.record_date,`${row.kind}: ${row.reference} (${status})`)
+    if (row.kind==='Assignment') assignments.add(row.record_date+'\0'+row.reference)
+  }
+  for (const {date,activity} of draft) {
+    if ((date || activity.trim()) && !assignments.has(date+'\0'+activity)) add(date,activity)
+  }
+  return [...byDate].sort(([a],[b])=>a && b ? a.localeCompare(b) : Number(!a)-Number(!b))
+    .map(([date,lines])=>({date,activity:lines.join('\n')}))
+}
 
 export function startingDraft(user: Profile, approved: ApprovedTask[]): AccomplishmentDraft {
   const tasks=approved.slice(0,150).map(row=>({...emptyTask(),task:row.task_title,actual:'1',remarks:'Completed'}))

@@ -6,7 +6,7 @@ import { account,can,capabilities,day,db,downloadCsv,now,pretty,rpc,unwrap,useAc
 import { Avatar,Busy,Button,Card,Dialog,Empty,ErrorText,Field,PageTitle,Status } from '../ui/controls'
 import { NotificationList } from '../ui/NotificationList'
 import { useCategories } from '../calendar-data'
-import { periodLabel,type ApprovedTask,type ReportPeriod } from '../accomplishments'
+import { periodLabel,type ApprovedTask,type ReportPeriod,type ReportRow } from '../accomplishments'
 import AccomplishmentEditor from './AccomplishmentEditor'
 
 export function Announcements({user}:{user:Profile}) {
@@ -76,7 +76,6 @@ export function Notifications() {
   </Card></div>
 }
 
-type ReportRow = {kind:string;reference:string;record_date:string;status:string}
 export function Reports({user}:{user:Profile}) {
   const [period,setPeriod]=useState<ReportPeriod>(()=>({
     from_date:now().startOf('month').toISODate()!,to_date:now().endOf('month').toISODate()!,

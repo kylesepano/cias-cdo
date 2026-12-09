@@ -54,7 +54,8 @@ function omitEmptyNarrative(doc:Document,key:string,keepSpace=false) {
   else paragraph.remove()
 }
 
-export async function downloadAccomplishment(annex:Annex,draft:AccomplishmentDraft,period:ReportPeriod) {
+export async function downloadAccomplishment(annex:Annex,draft:AccomplishmentDraft,period:ReportPeriod,
+  activities:AccomplishmentDraft['activities']=draft.activities) {
   const response=await fetch(import.meta.env.BASE_URL+'report-templates/annex-'+annex.toLowerCase()+'.docx')
   if (!response.ok) throw new Error('The Word template could not be loaded.')
   const parts=unzipSync(new Uint8Array(await response.arrayBuffer()))
@@ -76,7 +77,7 @@ export async function downloadAccomplishment(annex:Annex,draft:AccomplishmentDra
     const rows=draft.tasks.filter(row=>Object.values(row).some(value=>value.trim()))
     repeatRows(doc,'number',rows.map((row,index)=>({...row,number:String(index+1)})))
   } else {
-    const rows=draft.activities.filter(row=>row.date || row.activity.trim())
+    const rows=activities.filter(row=>row.date || row.activity.trim())
     repeatRows(doc,'activityDate',rows.map(row=>({
       activityDate:row.date ? day(row.date).toFormat('MMM d') : '',day:row.date ? day(row.date).toFormat('ccc') : '',activity:row.activity,
     })))
