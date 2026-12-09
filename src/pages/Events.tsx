@@ -62,7 +62,7 @@ export default function Events({user}:{user:Profile}) {
                   {category?.name || event.category_id} · {visibilityLabels[event.visibility] || event.visibility}</small>
                 {event.location && <small>{event.location}</small>}
               </div>
-              <div><time dateTime={event.starts_at}>{starts.toFormat('MMM d, yyyy')}</time>
+              <div><time dateTime={event.starts_at}>{starts.toFormat(frequency==='YEARLY' ? 'MMM d' : 'MMM d, yyyy')}</time>
                 <small>{event.all_day ? 'All day' : starts.toFormat('h:mm a')+' PHT'}</small></div>
               <div><span className={'badge'+(event.rrule ? ' in_progress' : '')}>{event.rrule ? repeatLabels[frequency] || 'Recurring' : 'One-time'}</span></div>
               <div className="actions event-list-actions">
