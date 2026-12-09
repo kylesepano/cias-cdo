@@ -1,0 +1,117 @@
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  background: #0d1916;
+  color: var(--ink);
+  --ink: #e5f1eb;
+  --muted: #adc4b9;
+  --line: #3a544b;
+  --side: #0e241f;
+  --teal: #8bdab9;
+  --teal-dark: #a5e5cb;
+  --shadow: 0 2px 4px #0002, 0 8px 24px #0003;
+  --night-surface: #172622;
+  --night-sunken: #111f1b;
+  --night-panel: #1e302a;
+  --night-hover: #294039;
+  --night-selected: #26483b;
+  --night-accent-text: #102820;
+  --night-danger-bg: #382528;
+  --night-danger-text: #ffbfc4;
+}
+
+@scope (html[data-theme="dark"]) to (.office-simulator) {
+  .auth-layout,.calendar-home,.chat-history { background: #0d1916; }
+  .topbar,.card,.dialog,.notification-popover,.account-menu,.skip-link,
+  .reviewer-combobox ul,.kanban-column .task-row,.chat-message {
+    background: var(--night-surface);
+    border-color: var(--line);
+  }
+  .dialog,.notification-popover,.account-menu { box-shadow: 0 15px 48px #0008; }
+  .dialog::backdrop,.mobile-drawer::backdrop { background: #050e0cc9; }
+  .page-title,.dialog-head { background: linear-gradient(112deg,#182923,#243c31); }
+  .page-title::after { opacity: .65; }
+  .page-title-icon { background: #274e3f; }
+  .project-card,.project-overview,.stat,.person,.engagement-card {
+    background: linear-gradient(145deg,var(--night-surface) 26%,var(--night-panel));
+  }
+  .project-card:hover,.stat:hover { border-color: #6c9b85; }
+  .person-identity .avatar { box-shadow: 0 0 0 3px var(--night-surface); border-color: var(--line); }
+  .avatar,.auth-icon,.notification-icon,.card-heading-icon,.empty > span {
+    background: var(--night-selected);
+    color: var(--teal-dark);
+    border-color: var(--line);
+  }
+  .stat-arrow,.field,.staff-picker legend,.weekday-picker legend,.calendar-recurring { color: var(--muted); }
+
+  input:not([type=checkbox]):not([type=color]),select,textarea,.search,.button.button-outline {
+    color: var(--ink);
+    background: var(--night-sunken);
+    border-color: #4b685e;
+  }
+  :is(input,textarea)::placeholder { color: #90a99d; }
+  .search input { background: transparent; border: 0; }
+  .button.button-outline:hover { background: var(--night-hover); border-color: #86b29e; }
+  .button.primary,.unread-count { background: var(--teal); color: var(--night-accent-text); }
+  .button.primary:hover { background: #b1e8d2; }
+  .welcome .hero-button { background: var(--lime); color: var(--night-accent-text); border-color: transparent; }
+  .welcome .hero-button:hover { background: #eaf7ce; }
+  .welcome .calendar-hero-button { background: #ffffff10; border-color: #b7d7c086; }
+  .welcome .calendar-hero-button:hover { background: #ffffff26; }
+  button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible { outline-color: #91e0bd; }
+  .button.ghost:hover,.notification-link[aria-expanded="true"],.notification-popover-footer:hover,
+  .notification-row:hover,.notification-row:focus-visible,.account-menu :is(a,button):hover,
+  .date-grid button:hover,.agenda-row:hover,a.record-row:hover,button.record-row:hover,
+  .calendar-agenda-event:hover,.segmented button:hover,.chat-link:hover,
+  .reviewer-combobox [role=option]:not([aria-disabled=true]):hover,.reviewer-combobox [data-highlighted=true] {
+    background: var(--night-hover);
+  }
+  .notification-row[data-unread="true"]:not(:hover):not(:focus-visible),.chat-message.own,.chat-link.selected,
+  .leave-credit-preview,.leave-cancellation-notice,.date-grid button.chosen {
+    background: var(--night-selected);
+    color: var(--teal-dark);
+  }
+  .chat-link.selected,.chat-message.own { border-color: #497762; }
+  .notification-link i { background: #ff9a82; }
+  .date-grid button i { background: var(--teal); }
+
+  .calendar-filters,.work-filters,.leave-row,.leave-balance-card,.event-list-row:nth-child(even),
+  .table-wrap tbody tr:nth-child(even),.chat-search,.chat-list { background: var(--night-sunken); border-color: var(--line); }
+  .segmented,.leave-tabs,.event-list-head,.table-wrap th,.kanban-column { background: var(--night-panel); color: var(--ink); }
+  .segmented button { color: var(--muted); }
+  .segmented [aria-pressed=true],.segmented [aria-pressed=true]:hover,.calendar-date-number.selected {
+    background: var(--teal);
+    color: var(--night-accent-text);
+  }
+  .mini-calendar,.agenda-row,.record-row,.simple-list > li,.person-identity .avatar { border-color: var(--line); }
+  .leave-wallet { background: linear-gradient(125deg,var(--night-surface),var(--night-panel)); border-color: var(--line); }
+  .leave-balance-grid,.project-progress-track,.project-timeline-track { background: var(--line); border-color: var(--line); }
+  .project-progress-track span,.project-timeline-track span { background: #6c8980; }
+  .project-timeline-track .planned { background: #9eb6c8; }
+  :is(.project-progress-track,.project-timeline-track) .completed { background: #72c9a5; }
+  :is(.project-progress-track,.project-timeline-track) .submitted { background: #b2a7e3; }
+  :is(.project-progress-track,.project-timeline-track) .in_progress { background: #81bde7; }
+  :is(.project-progress-track,.project-timeline-track) .needs_revision { background: #dfac6c; }
+
+  .mint,.badge.completed,.badge.approved { background: #254b3d; color: #a0e8cb; }
+  .blue,.badge.in_progress { background: #223b51; color: #b4dafb; }
+  .violet { background: #3b3150; color: #e1cff8; }
+  .sand,.badge.pending,.badge.needs_revision,.badge.submitted { background: #45351f; color: #f6d59a; }
+  .rose,.badge.declined,.button.danger,.error { background: var(--night-danger-bg); color: var(--night-danger-text); }
+  .button.danger,.error { border-color: #815159; }
+  .badge:not(.completed,.approved,.in_progress,.pending,.needs_revision,.submitted,.declined) { background: #2c4039; color: #d6e9e0; }
+  .dashboard-leave-notice,.office-conflict { background: #30271b; border-color: #735b38; color: #f6d59a; }
+  .dashboard-leave-notice:hover { border-color: #c5a365; }
+
+  .fc {
+    --fc-border-color: var(--line);
+    --fc-today-bg-color: #243b30;
+    --fc-page-bg-color: var(--night-surface);
+    --fc-neutral-bg-color: var(--night-panel);
+    --fc-neutral-text-color: var(--muted);
+    --fc-list-event-hover-bg-color: var(--night-hover);
+    --fc-more-link-bg-color: var(--night-selected);
+    --fc-more-link-text-color: var(--ink);
+    --fc-non-business-color: #0d191666;
+  }
+  .fc .fc-col-header-cell,.fc .fc-list-sticky .fc-list-day > * { background: var(--night-panel); color: var(--ink); }
+}

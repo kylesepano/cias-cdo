@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import type { Session } from '@supabase/supabase-js'
 import { useQuery,useQueryClient } from '@tanstack/react-query'
-import { ArrowRight, Bell, Box, CalendarDays, ChevronDown, ClipboardList, Eye, EyeOff, FileChartColumn, FolderOpen, LayoutDashboard, List, LockKeyhole, LogOut, Megaphone, Menu, MessageSquare, Settings as SettingsIcon, Shield, Umbrella, UsersRound, X } from 'lucide-react'
+import { ArrowRight, Bell, Box, CalendarDays, ChevronDown, ClipboardList, Eye, EyeOff, FileChartColumn, FolderOpen, LayoutDashboard, List, LockKeyhole, LogOut, Megaphone, Menu, MessageSquare, Moon, Settings as SettingsIcon, Shield, Sun, Umbrella, UsersRound, X } from 'lucide-react'
 import { lazy,Suspense,useEffect,useRef,useState,type ReactNode } from 'react'
 import { useForm } from 'react-hook-form'
 import { Link,NavLink,Navigate,Route,Routes,useLocation } from 'react-router-dom'
@@ -9,6 +9,7 @@ import { z } from 'zod'
 import { account,can,configured,db,now,rpc,unwrap,useAction,useRows,type Alert,type Profile } from './data'
 import { Avatar,Brand,Busy,Button,ErrorText,Field,PageTitle } from './ui/controls'
 import { NotificationList } from './ui/NotificationList'
+import { useTheme } from './theme'
 
 const Dashboard=lazy(()=>import('./pages/Dashboard'))
 const OfficeSimulator=lazy(()=>import('./office-simulator/CiasOffice'))
@@ -51,6 +52,15 @@ const nav = [
 ]
 const pageNames:Record<string,string>={ '/calendar':'Calendar','/notifications':'Notifications','/settings':'Settings',
   ...Object.fromEntries(nav.flatMap(group=>group.items.map(item=>[item.href,item.label]))) }
+
+function ThemeToggle() {
+  const {theme,toggle}=useTheme()
+  const dark=theme==='dark'
+  return <Button size="icon" variant="ghost" className="theme-toggle" aria-label="Dark mode" aria-pressed={dark}
+    title={dark ? 'Switch to light mode' : 'Switch to dark mode'} onClick={toggle}>
+    {dark ? <Sun size={19} aria-hidden="true"/> : <Moon size={19} aria-hidden="true"/>}
+  </Button>
+}
 
 export default function App() {
   const [session,setSession]=useState<Session|null|undefined>(undefined)
@@ -104,7 +114,7 @@ function AuthLayout({children}:{children:ReactNode}) {
         <h2>City Internal<br/>Audit Services.</h2><p>Office coordination for the CIAS team.</p></div>
       <footer><Shield size={15}/> Private staff workspace</footer>
     </section>
-    <section className="auth-main"><div className="mobile-brand"><Brand/></div><div className="auth-content">{children}</div>
+    <section className="auth-main"><div className="auth-theme"><ThemeToggle/></div><div className="mobile-brand"><Brand/></div><div className="auth-content">{children}</div>
       <footer>City Internal Audit Services · Cagayan de Oro</footer></section>
   </main>
 }
@@ -113,8 +123,11 @@ function CalendarHome() {
     <header className="calendar-home-header">
       <div className="calendar-home-frame">
         <Link to="/" aria-label="CIAS home"><Brand/></Link>
-        <span className="calendar-home-office">City Internal Audit Services</span>
-        <a className="calendar-home-sign-in" href="#staff-sign-in"><LockKeyhole size={15}/> Staff sign-in</a>
+        <div className="calendar-home-actions">
+          <span className="calendar-home-office">City Internal Audit Services</span>
+          <ThemeToggle/>
+          <a className="calendar-home-sign-in" href="#staff-sign-in"><LockKeyhole size={15}/> Staff sign-in</a>
+        </div>
       </div>
     </header>
     <main className="calendar-home-frame calendar-home-content">
@@ -218,6 +231,7 @@ function Shell({user,children}:{user:Profile;children:ReactNode}) {
           <span>Workspace</span><i>/</i><strong>{section}</strong></div>
         <div className="topbar-actions">
           <span className="topbar-clock"><span/>{now().toFormat('MMM d, yyyy')} · PHT</span>
+          <ThemeToggle/>
           <div ref={notificationArea}>
             <Button size="icon" variant="ghost" className="notification-link"
               aria-label={count ? 'Notifications, '+count+' unread' : 'Notifications'}

@@ -177,7 +177,7 @@ try {
   const dark = mobile.getByRole('button', { name: 'Dark mode' })
   await dark.click()
   assert.equal(await mobile.locator('.office-simulator').getAttribute('data-theme'), 'dark')
-  assert.equal(await mobile.locator('html').getAttribute('data-theme'), null)
+  assert.equal(await mobile.locator('html').getAttribute('data-theme'), 'dark')
   assert.equal(await mobile.evaluate(() => document.documentElement.scrollWidth > innerWidth), false)
   await assertFits(mobile)
   assert.equal(await mobile.locator('.office-simulator .dashboard').evaluate(

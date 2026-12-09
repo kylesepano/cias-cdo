@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react'
 import {
-  Activity as ActivityIcon, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Box, Clock3, Focus, Layers3, Minus, Moon, Mouse, PanelRight, Pause, Play, Plus, RotateCcw, Sun,
+  Activity as ActivityIcon, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Box, Clock3, Focus, Layers3, Minus, Mouse, PanelRight, Pause, Play, Plus, RotateCcw,
   Lock, PencilRuler, ScanLine, Settings2, UserRoundPlus, Users, X,
 } from 'lucide-react'
 import { Dialog } from '../ui/controls'
+import { useTheme } from '../theme'
 import { day, isLunch } from './data/employees.js'
 import { newEmployee } from './data/roster.js'
 import { restoreOffice } from './data/ciasOffice.js'
@@ -21,41 +22,14 @@ const panKeys = {
   ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1],
 }
 
-const themeKey = 'office-simulator.display-theme'
-
-function useDisplayTheme() {
-  const [preference, setPreference] = useState(() => {
-    try {
-      const stored = localStorage.getItem(themeKey)
-      return stored === 'light' || stored === 'dark' ? stored : null
-    } catch { return null }
-  })
-  const [systemDark, setSystemDark] = useState(() => window.matchMedia('(prefers-color-scheme: dark)').matches)
-  const darkMode = preference ? preference === 'dark' : systemDark
-
-  useEffect(() => {
-    const media = window.matchMedia('(prefers-color-scheme: dark)')
-    const update = () => setSystemDark(media.matches)
-    media.addEventListener('change', update)
-    return () => media.removeEventListener('change', update)
-  }, [])
-
-  function toggleTheme() {
-    const next = darkMode ? 'light' : 'dark'
-    setPreference(next)
-    try { localStorage.setItem(themeKey, next) } catch {}
-  }
-
-  return [darkMode, toggleTheme]
-}
-
 function IconButton({ title, onClick, children, pressed, className = '', shortcut, disabled }) {
   return <button className={'icon-button ' + className} title={title} aria-label={title} aria-pressed={pressed}
     aria-keyshortcuts={shortcut} onClick={onClick} disabled={disabled}>{children}</button>
 }
 
 function App({ data, canEdit, saveShared, approvedLeave, attendance, attendanceReady, initialPreviewTime, linkedEmployee, controls, settingsTitle }) {
-  const [darkMode, toggleTheme] = useDisplayTheme()
+  const { theme } = useTheme()
+  const darkMode = theme === 'dark'
   const [startingOffice] = useState(() => restoreOffice(data))
   const [staff, setStaff] = useState(startingOffice.staff)
   const [officeState, setOfficeState] = useState(startingOffice.office)
@@ -291,7 +265,6 @@ function App({ data, canEdit, saveShared, approvedLeave, attendance, attendanceR
             <Settings2 size={16} aria-hidden="true"/><span>{settingsTitle}</span>
           </button>}
           {canEdit && <button type="button" className="secondary-button edit-office-button" onClick={beginEditor} disabled={editingOffice || Boolean(meeting)} aria-label="Edit office"><PencilRuler size={16} /><span>Edit office</span></button>}
-          <IconButton title="Dark mode" onClick={toggleTheme} pressed={darkMode}>{darkMode ? <Sun size={19} /> : <Moon size={19} />}</IconButton>
           <IconButton title={sidebar ? 'Hide sidebar' : 'Show sidebar'} onClick={() => setSidebar(!sidebar)} pressed={sidebar}
             disabled={editingOffice}><PanelRight size={19} /></IconButton>
         </div>
