@@ -106,6 +106,18 @@ test('Supabase Auth, direct API RLS, and persisted CIAS workflows',async t=>{
       await expectNotification(member.api,'Your task was reviewed',reviewHref)
       assert.equal((await ok(rows(member.api, 'tasks').eq('id', reviewedActivity)))[0].reviewed_by, outsider.id)
 
+      const getAlert = (api, title) => ok(rows(api,'notifications').eq('href',reviewHref).eq('title',title).single())
+      const reviewAlert = await getAlert(outsider.api, 'Task ready for review')
+      const reviewedAlert = await getAlert(member.api, 'Your task was reviewed')
+      await rpc(member.api, 'mark_notification_read', { target: reviewAlert.id })
+      assert.equal((await getAlert(outsider.api, 'Task ready for review')).read_at, null)
+      await rpc(member.api, 'mark_notification_read', { target: reviewedAlert.id })
+      const readAt = (await getAlert(member.api, 'Your task was reviewed')).read_at
+      assert.ok(readAt)
+      await rpc(member.api, 'mark_notification_read', { target: reviewedAlert.id })
+      assert.equal((await getAlert(member.api, 'Your task was reviewed')).read_at, readAt)
+      assert.equal((await getAlert(member.api, 'New task assignment')).read_at, null)
+
       const migration=await readFile(new URL('../supabase/migrations/202611190017_notification_links.sql',import.meta.url),'utf8')
       const backfill=migration.slice(migration.indexOf('with candidates as ('))
       const restored=sql(`begin;

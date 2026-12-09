@@ -7,6 +7,7 @@ import { birthdayEvents,expandEvents } from '../recurrence'
 import { Avatar,Button,Card,Empty,ErrorText,Status } from '../ui/controls'
 import { useCategories,useEvents,useExceptions } from '../calendar-data'
 import { usePendingLeave, usePendingLeaveCancellations } from '../leave-data'
+import { useMarkNotificationRead } from '../notification-data'
 
 export default function Dashboard({user}:{user:Profile}) {
   const today=now()
@@ -19,6 +20,7 @@ export default function Dashboard({user}:{user:Profile}) {
   const engagements=useQuery({queryKey:['audit_engagements','dashboard'],queryFn:()=>unwrap<Engagement[]>(
     db.from('audit_engagements').select('*').eq('kind','audit').order('created_at',{ascending:false}).limit(5))})
   const activity=useRows<Alert>('notifications','created_at',4)
+  const markNotificationRead=useMarkNotificationRead()
   const pendingLeave=usePendingLeave(user.id,can(user,'leave:approve'))
   const pendingCancellations=usePendingLeaveCancellations(user)
   const assigned=useQuery({queryKey:['task_assignees','mine',user.id],queryFn:()=>unwrap<{task_id:string}[]>(db.from('task_assignees').select('task_id').eq('user_id',user.id))})
@@ -125,7 +127,10 @@ export default function Dashboard({user}:{user:Profile}) {
         {birthdays.length ? <div className="record-list">{birthdays.map(person=><Link to="/employees" key={person.id} className="record-row"><Avatar name={person.full_name}/><div><strong>{person.full_name}</strong><small>{today.toFormat('MMMM')} {person.birth_day}</small></div><Cake size={18}/></Link>)}</div> : <Empty title="No shared birthdays this month"/>}
       </Card>
       <Card title="Recent activity" icon={BellRing} action={<Link className="text-link" to="/notifications">Notifications <ArrowRight size={14}/></Link>}>
-        {activity.data?.length ? <div className="record-list">{activity.data.map(item=><Link to={item.href} key={item.id} className="record-row"><BellRing size={18}/><div><strong>{item.title}</strong><small>{pretty(item.created_at)}</small></div></Link>)}</div> : <Empty title="No recent activity"/>}
+        <ErrorText issue={markNotificationRead.error}/>
+        {activity.data?.length ? <div className="record-list">{activity.data.map(item=><Link to={item.href} key={item.id} className="record-row" onClick={()=>{
+          if (!item.read_at) markNotificationRead.mutate(item.id)
+        }}><BellRing size={18}/><div><strong>{item.title}</strong><small>{pretty(item.created_at)}</small></div></Link>)}</div> : <Empty title="No recent activity"/>}
       </Card>
     </div>
   </>
