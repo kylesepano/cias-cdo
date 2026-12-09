@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DateTime } from 'luxon'
-import { birthdayEvents, buildRule, expandEvents, type EventRow } from '../src/recurrence'
+import { birthdayEvents, buildRule, expandEvents, recurrenceEditorFields, type EventRow } from '../src/recurrence'
 
 const base: EventRow = {
   id:'series',title:'Calendar series',description:'',location:'',meeting_url:null,category_id:'activity',
@@ -51,6 +51,21 @@ describe('Manila calendar recurrence',()=>{
       .toEqual(['2026-11-02 09:00','2026-11-04 09:00','2026-11-06 09:00'])
     const series={...event,rrule:buildRule({...values,interval:'1',end_type:'date',until:'2026-11-04'},[])}
     expect(expandEvents([series],[],date('2026-11-01'),date('2026-11-05'))).toHaveLength(3)
+  })
+  it('moves a yearly holiday when its original repeat date came from the start date',()=>{
+    const fields=recurrenceEditorFields('FREQ=YEARLY;BYMONTH=12;BYMONTHDAY=9',date('2026-12-09'))
+    const starts_at=date('2026-12-25')
+    const rrule=buildRule({starts:'2026-12-25',repeat:'yearly',yearmonth:fields.BYMONTH,yearday:fields.BYMONTHDAY},[])
+    expect(rrule).toBe('FREQ=YEARLY;BYMONTH=12;BYMONTHDAY=25')
+    expect(expandEvents([{...base,starts_at,rrule}],[],date('2026-12-01'),date('2027-01-01')).map(row=>format(row.start)))
+      .toEqual(['2026-12-25 00:00'])
+  })
+  it('retains explicitly different repeat dates and weekdays',()=>{
+    expect(recurrenceEditorFields('FREQ=YEARLY;BYMONTH=12;BYMONTHDAY=25',date('2026-12-09')))
+      .toMatchObject({BYMONTH:'12',BYMONTHDAY:'25'})
+    expect(recurrenceEditorFields('FREQ=MONTHLY;BYMONTHDAY=9',date('2026-12-09'))).not.toHaveProperty('BYMONTHDAY')
+    expect(recurrenceEditorFields('FREQ=WEEKLY;BYDAY=WE',date('2026-12-09'))).not.toHaveProperty('BYDAY')
+    expect(recurrenceEditorFields('FREQ=WEEKLY;BYDAY=WE,FR',date('2026-12-09'))).toHaveProperty('BYDAY','WE,FR')
   })
 })
 

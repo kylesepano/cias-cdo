@@ -84,6 +84,20 @@ export function birthdayEvents(people: {id:string;full_name:string;birth_month?:
 export const weekdays = ['MO','TU','WE','TH','FR','SA','SU']
 export const weekdayLabels = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun']
 
+export function recurrenceEditorFields(rule: string | null, startsAt: string) {
+  const fields = Object.fromEntries((rule || '').split(';').filter(Boolean).map(part=>part.split('=') as [string,string]))
+  const start = DateTime.fromISO(startsAt,{zone:ZONE})
+  // Leave the date defaults unset in the editor so they follow a changed start.
+  if (fields.FREQ==='YEARLY' && (!fields.BYMONTH || Number(fields.BYMONTH)===start.month) &&
+      (!fields.BYMONTHDAY || Number(fields.BYMONTHDAY)===start.day)) {
+    delete fields.BYMONTH
+    delete fields.BYMONTHDAY
+  }
+  if (fields.FREQ==='MONTHLY' && Number(fields.BYMONTHDAY)===start.day) delete fields.BYMONTHDAY
+  if (fields.FREQ==='WEEKLY' && fields.BYDAY===weekdays[start.weekday-1]) delete fields.BYDAY
+  return fields
+}
+
 export function buildRule(data: Record<string,string>, days: string[]) {
   const start = DateTime.fromISO(data.starts,{zone:ZONE})
   if (!start.isValid) throw new Error('Choose a valid start date.')
