@@ -217,19 +217,53 @@ test('Supabase Auth, direct API RLS, and persisted CIAS workflows',async t=>{
           member.api.rpc('cancel_leave_request',{target:approved}),
         ])
         assert.equal(cancellations.filter(result=>!result.error).length,1)
-        assert.equal((await ok(rows(member.api,'leave_requests').eq('id',approved)))[0].status,'cancelled')
-        assert.equal(await balance(),120)
-        assert.equal((await ok(rows(outsider.api,'calendar_events').eq('id',detail.calendar_event_id))).length,0)
-        assert.equal(simulatorLeaveCount(),0)
-        const managed=await rpc(member.api,'save_leave_request',request)
-        await rpc(head.api,'review_leave',{target:managed,approve:true})
-        await rpc(head.api,'cancel_leave_request',{target:managed})
-        await expectNotification(member.api,'Leave cancelled','/leave?request='+managed)
-        assert.equal(await balance(),120)
+        const [queued]=await ok(rows(member.api,'leave_requests').eq('id',approved))
+        assert.equal(queued.status,'approved')
+        assert.ok(queued.cancellation_requested_at)
+        assert.equal(await balance(),30)
+        assert.equal((await ok(rows(outsider.api,'calendar_events').eq('id',detail.calendar_event_id))).length,1)
+        assert.equal(simulatorLeaveCount(),1)
+        const decision={target:approved,requested_at:queued.cancellation_requested_at,confirm:true}
+        assert.match((await head.api.rpc('review_leave_cancellation',decision)).error?.message ?? '',/Permission denied/)
+        assert.match((await member.api.rpc('review_leave_cancellation',decision)).error?.message ?? '',/Permission denied/)
+        assert.match((await head.api.rpc('save_leave_request',{...request,target:approved,duration_minutes:60})).error?.message ?? '',/Resolve the pending cancellation/)
+
+        // Exercise the officer role without changing the configured local officer or the fixture outside this transaction.
+        const supervisorClaims=JSON.stringify({sub:head.id,session_id:JSON.parse(Buffer.from(head.token.split('.')[1],'base64url')).session_id})
+        const outcomes=sql(`begin;
+          update public.profiles set active=false where system_role='admin' and admin_slot=1;
+          update public.profiles set system_role='admin',admin_slot=1 where id=${uid(head.id)};
+          set local request.jwt.claims='${supervisorClaims}';
+          set local role authenticated;
+          select public.review_leave_cancellation(${uid(approved)}, '${decision.requested_at}', false);
+          select status='approved' and cancellation_requested_at is null from public.leave_requests where id=${uid(approved)};
+          select available_minutes=30 from public.leave_balances where employee_id=${uid(member.id)} and type_id=${uid(type)};
+          select exists(select from public.calendar_events where id=${uid(detail.calendar_event_id)});
+          select public.cancel_leave_request(${uid(approved)});
+          do $$ begin
+            begin
+              perform public.review_leave_cancellation(${uid(approved)}, '${decision.requested_at}', true);
+              raise exception 'Stale decision unexpectedly accepted';
+            exception when raise_exception then
+              if sqlerrm not like 'This cancellation request has already changed%' then raise; end if;
+            end;
+          end $$;
+          select public.review_leave_cancellation(id,cancellation_requested_at,true) from public.leave_requests where id=${uid(approved)};
+          select status='cancelled' and cancellation_requested_at is null and calendar_event_id is null
+            from public.leave_requests where id=${uid(approved)};
+          select available_minutes=120 from public.leave_balances where employee_id=${uid(member.id)} and type_id=${uid(type)};
+          select not exists(select from public.calendar_events where id=${uid(detail.calendar_event_id)});
+          reset role;
+          select count(*)=2 from public.notifications where recipient_id=${uid(member.id)} and href='/leave?request=${approved}'
+            and title in ('Leave cancellation confirmed','Leave cancellation declined');
+          rollback;`).trim().split(/\r?\n/).filter(Boolean)
+        assert.deepEqual(outcomes,Array(7).fill('t'))
         await rpc(head.api,'save_leave_type',{target:type,label:prefix+' Wellness',enabled:false})
         assert.ok((await member.api.rpc('save_leave_request',request)).error)
       } finally {
-        sql('delete from public.leave_request_approvals where request_id in (select id from public.leave_requests where type_id='+uid(type)+'); '+
+        sql('delete from public.calendar_events where id in (select calendar_event_id from public.leave_requests where type_id='+uid(type)+'); '+
+          "delete from public.notifications where href in (select '/leave?view=review&status=cancellation&request='||id from public.leave_requests where type_id="+uid(type)+'); '+
+          'delete from public.leave_request_approvals where request_id in (select id from public.leave_requests where type_id='+uid(type)+'); '+
           'delete from public.leave_requests where type_id='+uid(type)+'; delete from public.leave_balances where type_id='+uid(type)+
           '; delete from public.leave_types where id='+uid(type)+';')
       }

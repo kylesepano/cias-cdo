@@ -1,18 +1,29 @@
 import { useQuery } from '@tanstack/react-query'
-import { day, db, unwrap } from './data'
+import { day, db, unwrap, type Profile } from './data'
 
 export interface LeaveType { id: string; name: string; active: boolean }
 export interface LeaveBalance { employee_id: string; type_id: string; available_minutes: number }
 export interface LeaveRequest {
   id: string; requester_id: string; starts_on: string; ends_on: string; reason: string
   status: string; type_id: string | null; credit_minutes: number | null; start_minute: number | null
+  cancellation_requested_at: string | null
 }
+export const canReviewLeaveCancellation = (user: Profile) => user.system_role === 'admin' && user.admin_slot === 1
 export const leaveKeys = ['leave_requests', 'leave_balances', 'leave_types', 'calendar_events', 'notifications', 'office-simulator-leave']
 export const usePendingLeave = (userId: string, canReview: boolean) => useQuery({
   queryKey: ['leave_requests', 'pending-count', userId], enabled: canReview, refetchInterval: 30_000,
   queryFn: async () => {
     const { count, error } = await db.from('leave_requests').select('id', { count: 'exact', head: true })
       .eq('status', 'pending').neq('requester_id', userId)
+    if (error) throw new Error(error.message)
+    return count ?? 0
+  },
+})
+export const usePendingLeaveCancellations = (user: Profile) => useQuery({
+  queryKey: ['leave_requests', 'cancellation-count', user.id], enabled: canReviewLeaveCancellation(user), refetchInterval: 30_000,
+  queryFn: async () => {
+    const { count, error } = await db.from('leave_requests').select('id', { count: 'exact', head: true })
+      .not('cancellation_requested_at', 'is', null)
     if (error) throw new Error(error.message)
     return count ?? 0
   },
