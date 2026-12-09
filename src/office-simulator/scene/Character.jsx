@@ -5,6 +5,7 @@ import { avatars } from '../data/avatars.js'
 import { Chair } from './Furniture.jsx'
 import { Block, Round } from './geometry.jsx'
 import { samplePose } from './poses.js'
+import { StaffHead } from './StaffHead.jsx'
 
 const ring = new RingGeometry(.50, .57, 36)
 const highlight = new MeshBasicMaterial({ color: '#147e56' })
@@ -59,7 +60,8 @@ function ProceduralAvatar({ person, config, simulation }) {
   const lunchBox = useRef()
   const paper = useRef()
   const lastTime = useRef(-1)
-  const { skin, hair, face, extra } = avatars[config.avatar]
+  const preset = avatars[config.avatar] ?? avatars.short
+  const { skin, hair, face, extra, jewelry } = preset
   const body = config.color
   const trousers = config.avatar === 'short' ? '#475163' : '#3f514e'
   useFrame(() => {
@@ -98,16 +100,20 @@ function ProceduralAvatar({ person, config, simulation }) {
       <Round at={[0, .285, 0]} shape="cone" size={[.57, .535, .39]} color={body} rotation={[0, Math.PI / 8, Math.PI]} />
       <Block at={[0, .525, .105]} size={[.13, .09, .13]} color="#e8e6d9" />
       <Round at={[0, .563, 0]} size={[.151, .146, .151]} color={skin} />
+      {jewelry === 'pearls' && [-2, -1, 0, 1, 2].map(step => <Round key={step}
+        at={[step * .035, .532 + .01 * step ** 2, .174]} size={[.014, .014, .014]} color="#fff0d8" shape="sphere" shadow={false} />)}
       <group ref={head} position={[0, .752, 0]}>
         <group scale={[face[0], face[1], 1]}>
-          <Round size={[.224, .23, .195]} color={skin} shape="sphere" />
-          <Hair avatar={config.avatar} color={hair} />
-          {[-1, 1].map(side => <group key={side}>
-            <Round at={[side * .215, -.014, .002]} size={[.043, .058, .049]} color={skin} shape="sphere" />
-            <Round at={[side * .076, .017, .184]} size={[.025, .033, .013]} color="#3d3132" shape="sphere" shadow={false} />
-          </group>)}
-          <Block at={[0, -.081, .184]} size={[.073, .015, .011]} color="#915c54" shadow={false} />
-          <FaceDetail {...{ extra, hair }} />
+          {preset.style ? <StaffHead preset={preset} /> : <>
+            <Round size={[.224, .23, .195]} color={skin} shape="sphere" />
+            <Hair avatar={config.avatar} color={hair} />
+            {[-1, 1].map(side => <group key={side}>
+              <Round at={[side * .215, -.014, .002]} size={[.043, .058, .049]} color={skin} shape="sphere" />
+              <Round at={[side * .076, .017, .184]} size={[.025, .033, .013]} color="#3d3132" shape="sphere" shadow={false} />
+            </group>)}
+            <Block at={[0, -.081, .184]} size={[.073, .015, .011]} color="#915c54" shadow={false} />
+            <FaceDetail {...{ extra, hair }} />
+          </>}
         </group>
       </group>
       {[-1, 1].map((side, i) => <group key={side} ref={node => { arms.current[i] = node }} position={[side * .265, .445, 0]} rotation={[0, 0, side * .095]}>

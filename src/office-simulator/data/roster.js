@@ -37,7 +37,7 @@ export function newEmployee(staff, desk) {
     name: '',
     role: '',
     gender: 'unspecified',
-    avatar: Object.keys(avatars).find(avatar => !staff.some(person => person.avatar === avatar)) ?? 'short',
+    avatar: Object.keys(avatars).find(avatar => !avatars[avatar].style && !staff.some(person => person.avatar === avatar)) ?? 'short',
     color: starterColors[staff.length % starterColors.length],
     desk,
   }

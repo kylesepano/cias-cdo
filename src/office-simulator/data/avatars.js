@@ -11,6 +11,18 @@
   fringe: { label: 'Soft fringe', skin: '#db9e75', hair: '#493a30', face: [1.09, .96] },
   shaven: { label: 'Shaved head and glasses', skin: '#bc8565', hair: '#584137', face: [1.05, 1.02], extra: 'glasses' },
   coils: { label: 'High coils', skin: '#704631', hair: '#30242a', face: [1.04, .97], extra: 'freckles' },
+  'staff-bagongon': { label: 'Chestnut hair and pearl band', skin: '#dca784', hair: '#72503c', face: [.91, 1.08], style: 'straight', band: true, lips: '#a75c50' },
+  'staff-barcelona': { label: 'Side-parted updo', skin: '#e2b393', hair: '#25262a', face: [1.07, 1.02], style: 'updo', lips: '#af6b66', smile: true },
+  'staff-dacalos': { label: 'Textured quiff and goatee', skin: '#c88e6a', hair: '#251f22', face: [.96, 1.1], style: 'quiff', facialHair: '#49382e' },
+  'staff-dampog': { label: 'Side waves and gold hoops', skin: '#e2af91', hair: '#352622', face: [.94, 1.06], style: 'waves', jewelry: 'hoops', lips: '#a25340' },
+  'staff-lao': { label: 'Swept waves and pearl studs', skin: '#dda98f', hair: '#55392f', face: [.98, 1.05], style: 'swept', jewelry: 'studs', lips: '#ad655f' },
+  'staff-lao2': { label: 'Side part and wire glasses', skin: '#bf8866', hair: '#30292a', face: [1.06, 1], style: 'parted', frames: 'wire', facialHair: '#5a514c' },
+  'staff-lasacar': { label: 'Long straight dark hair', skin: '#d39b7a', hair: '#2f2427', face: [.92, 1.07], style: 'straight', lips: '#a75d57', smile: true },
+  'staff-lee': { label: 'Close crop with receded temples', skin: '#c99170', hair: '#3b322e', face: [1.05, 1.04], style: 'crop' },
+  'staff-mira': { label: 'Short dark curls', skin: '#c58d69', hair: '#292225', face: [1.08, 1.01], style: 'curly' },
+  'staff-roa': { label: 'Shoulder-length hair and dark glasses', skin: '#c99477', hair: '#322729', face: [1.09, .99], style: 'shoulder', frames: 'rectangle', smile: true },
+  'staff-sellote': { label: 'Curtain bangs and pearls', skin: '#dda489', hair: '#302225', face: [.92, 1.05], style: 'curtain', jewelry: 'pearls', lips: '#ae4d4e' },
+  'staff-yare': { label: 'Chestnut hair and round glasses', skin: '#e0ac8a', hair: '#684c3e', face: [.94, 1.05], style: 'brushed', frames: 'round', smile: true },
 }
 
 export const genders = {
