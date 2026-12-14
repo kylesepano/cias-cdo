@@ -1,4 +1,4 @@
-import { CalendarDays, CalendarPlus, ChevronLeft, ChevronRight, List, Pencil, Search, Trash2 } from 'lucide-react'
+import { CalendarDays, CalendarPlus, ChevronLeft, ChevronRight, Copy, List, Pencil, Search, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { canEditCalendarEvent,useCalendarEventList,useCategories,useRemoveCalendarEvent } from '../calendar-data'
@@ -16,15 +16,19 @@ export default function Events({user}:{user:Profile}) {
   const [search,setSearch]=useState('')
   const [category,setCategory]=useState('')
   const [repeat,setRepeat]=useState('')
+  const [period,setPeriod]=useState('')
   const [page,setPage]=useState(0)
   const [editor,setEditor]=useState<EventRow|'new'|null>(null)
+  const [duplicate,setDuplicate]=useState<EventRow|null>(null)
   const [removing,setRemoving]=useState<EventRow|null>(null)
   const remove=useRemoveCalendarEvent(()=>setRemoving(null))
   const categoryLabels=new Map(categories.data?.map(item=>[item.id,item]))
   const query=search.trim().toLowerCase()
+  const currentTime=Date.now()
   const matches=(events.data ?? []).filter(event=>
     (!category || event.category_id===category) &&
     (!repeat || Boolean(event.rrule)===(repeat==='recurring')) &&
+    (!period || (!event.rrule && (Date.parse(event.ends_at ?? event.starts_at)>=currentTime)===(period==='upcoming'))) &&
     (event.title.toLowerCase().includes(query) || event.location.toLowerCase().includes(query)))
   const pages=Math.ceil(matches.length/pageSize)
   const current=Math.min(page,Math.max(0,pages-1))
@@ -45,6 +49,9 @@ export default function Events({user}:{user:Profile}) {
         <select aria-label="Event recurrence" value={repeat} onChange={event=>{setRepeat(event.target.value);setPage(0)}}>
           <option value="">All schedules</option><option value="recurring">Recurring</option><option value="one-time">One-time</option>
         </select>
+        <select aria-label="Event period" value={period} onChange={event=>{setPeriod(event.target.value);setPage(0)}}>
+          <option value="">All periods</option><option value="upcoming">Upcoming one-time events</option><option value="past">Past one-time events</option>
+        </select>
       </div>
       <ErrorText issue={events.error || categories.error}/>
       {events.isPending ? <Busy/> : !matches.length ? <Empty icon={CalendarDays} title="No matching events"/> : <>
@@ -61,6 +68,7 @@ export default function Events({user}:{user:Profile}) {
                 <small>{category && <i style={{backgroundColor:category.color}} aria-hidden="true"/>}
                   {category?.name || event.category_id} · {visibilityLabels[event.visibility] || event.visibility}</small>
                 {event.location && <small>{event.location}</small>}
+                {event.attendance_required && <small>Attendance required</small>}
               </div>
               <div><time dateTime={event.starts_at}>{starts.toFormat(frequency==='YEARLY' ? 'MMM d' : 'MMM d, yyyy')}</time>
                 <small>{event.all_day ? 'All day' : starts.toFormat('h:mm a')+' PHT'}</small></div>
@@ -68,6 +76,7 @@ export default function Events({user}:{user:Profile}) {
               <div className="actions event-list-actions">
                 {editable ? <>
                   <Button size="small" onClick={()=>setEditor(event)} disabled={!categories.data?.length}><Pencil size={14}/>{event.rrule ? 'Edit series' : 'Edit event'}</Button>
+                  <Button size="small" variant="ghost" onClick={()=>setDuplicate(event)} disabled={!categories.data?.length}><Copy size={14}/> Duplicate</Button>
                   <Button size="small" variant="ghost" onClick={()=>{remove.reset();setRemoving(event)}}><Trash2 size={14}/> Remove</Button>
                 </> : event.managed_leave && <small>Managed in Leave</small>}
               </div>
@@ -84,6 +93,7 @@ export default function Events({user}:{user:Profile}) {
       </>}
     </Card>
     {editor && <EventEditor event={editor==='new' ? null : editor} user={user} categories={categories.data ?? []} close={()=>setEditor(null)}/>}
+    {duplicate && <EventEditor event={duplicate} duplicate user={user} categories={categories.data ?? []} close={()=>setDuplicate(null)}/>}
     {removing && <Dialog title={removing.rrule ? 'Remove recurring series?' : 'Remove event?'} close={()=>{if (!remove.isPending) setRemoving(null)}}>
       <div className="stack">
         <p><strong>{removing.title}</strong></p>

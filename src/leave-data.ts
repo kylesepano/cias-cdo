@@ -1,7 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
 import { day, db, unwrap, type Profile } from './data'
 
-export interface LeaveType { id: string; name: string; active: boolean }
+export interface LeaveType {
+  id:string; name:string; active:boolean; daily_charge_minutes:number; allow_hourly:boolean
+  eligible_classifications:string[]; policy_version:number
+}
 export interface LeaveBalance { employee_id: string; type_id: string; available_minutes: number }
 export interface LeaveRequest {
   id: string; requester_id: string; starts_on: string; ends_on: string; reason: string
@@ -9,7 +12,7 @@ export interface LeaveRequest {
   cancellation_requested_at: string | null
 }
 export const canReviewLeaveCancellation = (user: Profile) => user.system_role === 'admin' && user.admin_slot === 1
-export const leaveKeys = ['leave_requests', 'leave_balances', 'leave_types', 'calendar_events', 'notifications', 'office-simulator-leave']
+export const leaveKeys = ['leave_requests', 'leave_balances', 'leave_credit_ledger', 'leave_types', 'calendar_events', 'notifications', 'office-simulator-leave']
 export const usePendingLeave = (userId: string, canReview: boolean) => useQuery({
   queryKey: ['leave_requests', 'pending-count', userId], enabled: canReview, refetchInterval: 30_000,
   queryFn: async () => {
@@ -28,8 +31,8 @@ export const usePendingLeaveCancellations = (user: Profile) => useQuery({
     return count ?? 0
   },
 })
-export const useLeaveTypes = () => useQuery({
-  queryKey: ['leave_types'],
+export const useLeaveTypes = (enabled = true) => useQuery({
+  queryKey: ['leave_types'], enabled,
   queryFn: () => unwrap<LeaveType[]>(db.from('leave_types').select('*').order('name')),
 })
 export const useLeaveBalances = (employeeId: string) => useQuery({
@@ -47,12 +50,12 @@ export const timeLabel = (minutes: number) => {
   const hour = Math.floor(minutes / 60) % 24
   return (hour % 12 || 12) + ':' + String(minutes % 60).padStart(2, '0') + (hour < 12 ? ' AM' : ' PM')
 }
-export function weekdayMinutes(first: string, last: string) {
+export function weekdayMinutes(first: string, last: string, dailyMinutes = leaveDayMinutes) {
   const start = day(first), end = day(last)
   if (!start.isValid || !end.isValid || end < start || end.diff(start, 'days').days > 365) return 0
   let minutes = 0
   for (let date = start; date <= end; date = date.plus({ days: 1 })) {
-    if (date.weekday <= 5) minutes += leaveDayMinutes
+    if (date.weekday <= 5) minutes += dailyMinutes
   }
   return minutes
 }

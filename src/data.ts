@@ -15,7 +15,7 @@ export const pickerValue = (date: string) => {
   return parsed.toUTC().toISO()
 }
 export const initials = (name = '') => name.trim().split(/\s+/).filter(Boolean).filter((_,i,a) => i === 0 || i === a.length - 1).map(piece => piece[0]).join('').toUpperCase()
-export const statusNames: Record<string, string> = {todo:'To do',in_progress:'In progress',submitted:'For review',completed:'Completed',needs_revision:'Needs revision',pending:'Pending',approved:'Approved',declined:'Declined',cancelled:'Cancelled'}
+export const statusNames: Record<string, string> = {assigned:'Assigned',under_review:'Under review',on_hold:'On hold',todo:'To do',in_progress:'In progress',submitted:'For review',completed:'Completed',needs_revision:'Needs revision',pending:'Pending',approved:'Approved',declined:'Declined',cancelled:'Cancelled'}
 export const capabilities = ['calendar:manage','notices:manage','reports:view','directory:edit','task:create','task:review','engagement:create','leave:approve']
 export const configured = Boolean(import.meta.env.VITE_SUPABASE_URL && (import.meta.env.VITE_SUPABASE_ANON_KEY || import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY))
 export const db = createClient(import.meta.env.VITE_SUPABASE_URL || 'http://127.0.0.1:56321',
@@ -28,12 +28,14 @@ export interface Profile {
 export interface Person { id: string; full_name: string; designation: string; birth_month?: number; birth_day?: number }
 export interface Task {
   id: string; title: string; description: string; engagement_id: string | null; parent_id: string | null
+  creator_id: string; resume_status?: string | null; estimated_minutes?: number | null
   reviewer_id: string | null; priority: string; status: string; starts_on: string | null; due_on: string | null
   submitted_by: string | null; reviewed_by: string | null; work_completed_on: string | null; created_at: string
 }
 export interface Engagement {
   kind: 'audit' | 'project'
   id: string; title: string; audited_office: string; code: string; lead_id: string; creator_id: string
+  workflow_status?:string|null; archived_at?:string|null; phase_id?:string|null; phase_revision?:number
   planned_start: string | null; planned_end: string | null; description: string; created_at: string
 }
 export interface Notice { id: string; title: string; body: string; acknowledgement_required: boolean; author_id: string; created_at: string }

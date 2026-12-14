@@ -18,7 +18,12 @@ export const draftSchema=z.object({
   tasks:z.array(task).max(150),activities:z.array(activity).max(365),
 })
 export type AccomplishmentDraft = z.infer<typeof draftSchema>
-export type SavedAccomplishment = {period_start:string;period_end:string;revision:number;updated_at:string;content:unknown}
+export type SavedAccomplishment = {period_start:string;period_end:string;revision:number;updated_at:string;content:unknown;
+  status:'draft'|'submitted'|'under_review'|'returned'|'approved';submitted_at:string|null;reviewer_id:string|null;review_started_at:string|null;
+  revision_note:string|null;returned_at:string|null;approved_at:string|null}
+export const reportStatusNames:Record<SavedAccomplishment['status'],string>={
+  draft:'Draft',submitted:'Submitted',under_review:'Under review',returned:'Returned for revision',approved:'Approved',
+}
 export const emptyTask=():AccomplishmentDraft['tasks'][number]=>({task:'',target:'',actual:'',remarks:''})
 export const emptyActivity=():AccomplishmentDraft['activities'][number]=>({date:'',activity:''})
 

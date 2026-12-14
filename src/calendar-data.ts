@@ -7,7 +7,7 @@ export const useCategories = () => useQuery({
   queryFn:() => unwrap<Category[]>(db.from('event_categories').select('*').order('sort_order')),
 })
 
-export const calendarMutationKeys = ['calendar_events','event_exceptions','event_attendees','event_rsvps','event_history','notifications','reports']
+export const calendarMutationKeys = ['calendar_events','event_exceptions','event_attendees','event_rsvps','event_history','event_announcements','notifications','reports']
 
 export const canEditCalendarEvent = (user:Profile,event:EventRow) => !event.managed_leave &&
   (event.owner_id===user.id || event.visibility==='office' && can(user,'calendar:manage'))
@@ -35,26 +35,31 @@ export const useCalendarEventList = () => useQuery({
     .order('updated_at',{ascending:false}).order('id').range(a,b)),
 })
 
-export const readEvents = (start:string,end:string,officeHolidays = false) =>
+export const readEvents = (start:string,end:string,officeHolidays: boolean | 'availability' = false,engagementId?:string) =>
   pages<EventRow>((a,b) => {
     const query = db.from('calendar_events').select('*')
       .or('rrule.not.is.null,and(starts_at.lt.'+end+',or(starts_at.gte.'+start+',ends_at.gt.'+start+'))')
-    if (officeHolidays) query.eq('category_id','holiday').eq('visibility','office')
+    if (officeHolidays==='availability') query.eq('visibility','office').or('managed_leave.eq.true,category_id.eq.holiday')
+    else if (officeHolidays) query.eq('category_id','holiday').eq('visibility','office')
+    if (engagementId) query.eq('engagement_id',engagementId)
     return query.order('id').range(a,b)
   })
 
-export const useEvents = (start:string,end:string,officeHolidays = false) => useQuery({
+export const useEvents = (start:string,end:string,officeHolidays: boolean | 'availability' = false) => useQuery({
   queryKey:['calendar_events',start,end,officeHolidays],
   queryFn:() => readEvents(start,end,officeHolidays),
   refetchInterval:officeHolidays ? 60_000 : false,
 })
 
-export const readExceptions = () => pages<ExceptionRow>((a,b) =>
-  db.from('event_exceptions').select('*').order('event_id').order('occurrence_at').range(a,b))
+export const readExceptions = (engagementId?:string) => pages<ExceptionRow>((a,b) => {
+  const query=db.from('event_exceptions').select(engagementId ? '*,calendar_events!inner(engagement_id)' : '*')
+  if (engagementId) query.eq('calendar_events.engagement_id',engagementId)
+  return query.order('event_id').order('occurrence_at').range(a,b)
+})
 
 export const useExceptions = (refreshInterval: number | false = false) => useQuery({
   queryKey:['event_exceptions'],
   refetchInterval:refreshInterval,
-  queryFn:readExceptions,
+  queryFn:()=>readExceptions(),
 })
 

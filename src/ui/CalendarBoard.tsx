@@ -1,16 +1,18 @@
 import FullCalendar from '@fullcalendar/react'
+import interaction from '@fullcalendar/interaction'
 import dayGrid from '@fullcalendar/daygrid'
 import timeGrid from '@fullcalendar/timegrid'
 import list from '@fullcalendar/list'
 import luxon from '@fullcalendar/luxon3'
-import { ChevronLeft, ChevronRight, Clock3 } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Clock3, Download } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { day, now, useMedia, ZONE } from '../data'
+import { calendarDateWindow, type CalendarDateFilter } from '../calendar-range'
 import type { Occurrence } from '../recurrence'
 import { Button, Card } from './controls'
 
 const views = [['dayGridMonth','Month'],['timeGridWeek','Week'],['timeGridDay','Day'],['listMonth','List']]
-const plugins = [dayGrid,timeGrid,list,luxon]
+const plugins = [dayGrid,timeGrid,list,luxon,interaction]
 export type CalendarRange = [string,string]
 
 export function initialCalendarRange(): CalendarRange {
@@ -37,7 +39,7 @@ function eventTime(item:Occurrence,date:string) {
   return end?.toISODate()===date ? time+' – '+end.toFormat('h:mm a') : time
 }
 
-export function CalendarBoard({items,onRangeChange,onSelect,colorFor,initialView,filters,children}:{
+export function CalendarBoard({items,onRangeChange,onSelect,colorFor,initialView,filters,children,onExport,canMove,onMove,dateFilter}:{
   items:Occurrence[]
   onRangeChange?:(range:CalendarRange)=>void
   onSelect?:(item:Occurrence)=>void
@@ -45,19 +47,27 @@ export function CalendarBoard({items,onRangeChange,onSelect,colorFor,initialView
   initialView?:string
   filters?:ReactNode
   children?:ReactNode
+  canMove?:(item:Occurrence)=>boolean
+  onMove?:(item:Occurrence,start:string,end:string|null)=>void
+  onExport?:(items:Occurrence[])=>void
+  dateFilter?:CalendarDateFilter|null
 }) {
   const calendar = useRef<FullCalendar>(null)
   const mobile = useMedia('(max-width: 650px)')
   const [heading,setHeading] = useState(now().toFormat('MMMM yyyy'))
   const [view,setView] = useState(initialView ?? 'dayGridMonth')
   const [showRecurring,setShowRecurring] = useState(true)
+  const [jumpDate,setJumpDate] = useState(now().toISODate()!)
   const [month,setMonth] = useState({start:now().startOf('month').toISODate()!,picked:null as string|null})
   const visibleItems = showRecurring ? items : items.filter(item => !item.event.rrule)
   const compactMonth=mobile && view==='dayGridMonth'
   const week=view==='timeGridWeek' || view==='listWeek'
   const today=now().toISODate()!
   const selectedDate=month.picked ?? (today.startsWith(month.start.slice(0,7)) ? today : month.start)
-  const agendaItems=compactMonth ? eventsOnDate(visibleItems,selectedDate) : []
+  const agendaItems=compactMonth && (!dateFilter || selectedDate>=dateFilter.first && selectedDate<=dateFilter.last) ? eventsOnDate(visibleItems,selectedDate) : []
+  const filterStart=dateFilter?.first
+  const filterEnd=dateFilter?.last
+  const bounds=dateFilter ? calendarDateWindow(dateFilter) : null
   const color=(item:Occurrence)=>colorFor?.(item) || '#087d74'
 
   useEffect(()=>{
@@ -65,6 +75,13 @@ export function CalendarBoard({items,onRangeChange,onSelect,colorFor,initialView
     const next=mobile ? 'listWeek' : 'timeGridWeek'
     if (view!==next) calendar.current?.getApi().changeView(next)
   },[mobile,view,week])
+
+  useEffect(()=>{
+    if (!filterStart || !filterEnd) return
+    calendar.current?.getApi().gotoDate(filterStart)
+    setJumpDate(filterStart)
+    setMonth({start:day(filterStart).startOf('month').toISODate()!,picked:filterStart})
+  },[filterStart,filterEnd])
 
   return <Card className={'calendar-card'+(compactMonth ? ' calendar-compact' : '')}>
     <div className="calendar-toolbar">
@@ -83,14 +100,27 @@ export function CalendarBoard({items,onRangeChange,onSelect,colorFor,initialView
     </div>
     <div className="calendar-filters">
       {filters}
+      <form className="calendar-date-jump" onSubmit={event=>{
+        event.preventDefault()
+        const target=day(jumpDate)
+        if (!target.isValid) return
+        setMonth({start:target.startOf('month').toISODate()!,picked:jumpDate})
+        calendar.current?.getApi().gotoDate(jumpDate)
+      }}>
+        <input type="date" required aria-label="Jump to calendar date" value={jumpDate} onChange={event=>setJumpDate(event.target.value)}/>
+        <Button size="small" type="submit">Go to date</Button>
+      </form>
       <span className="muted"><Clock3 size={14}/> Philippine time</span>
       <label className="check calendar-recurring">
         <input type="checkbox" checked={showRecurring} onChange={event => setShowRecurring(event.target.checked)}/>
         Show recurring events
       </label>
+      {onExport && <Button size="small" disabled={!visibleItems.length} onClick={()=>onExport(visibleItems)}>
+        <Download size={15}/> Export ICS
+      </Button>}
     </div>
     {children}
-    <FullCalendar ref={calendar} plugins={plugins} initialView={view} timeZone={ZONE}
+    <FullCalendar ref={calendar} plugins={plugins} initialDate={filterStart} initialView={view} timeZone={ZONE}
       headerToolbar={false} height="auto" firstDay={1} scrollTime="07:00:00"
       noEventsContent="No events in this period." eventTimeFormat={{hour:'numeric',minute:'2-digit',meridiem:'short'}}
       navLinks={compactMonth}
@@ -102,7 +132,7 @@ export function CalendarBoard({items,onRangeChange,onSelect,colorFor,initialView
       dayCellContent={compactMonth ? ({date})=>{
         const dateTime=day(date.toISOString())
         const iso=dateTime.toISODate()!
-        const entries=eventsOnDate(visibleItems,iso)
+        const entries=!dateFilter || iso>=dateFilter.first && iso<=dateFilter.last ? eventsOnDate(visibleItems,iso) : []
         const indicatorCount=entries.length>3 ? 2 : entries.length
         return <span className="calendar-date-content">
           <span className="sr-only">{dateTime.toFormat('MMMM d, yyyy')}, {entries.length} {entries.length===1 ? 'event' : 'events'}</span>
@@ -122,9 +152,26 @@ export function CalendarBoard({items,onRangeChange,onSelect,colorFor,initialView
           setMonth(current=>current.start===start ? current : {start,picked:null})
         }
       }}
-      events={compactMonth ? [] : visibleItems.map(item => ({id:item.id,title:item.title,start:item.allDay ? day(item.start).toISODate()! : item.start,
-        end:item.allDay && item.end ? day(item.end).toISODate()! : item.end || undefined,allDay:item.allDay,interactive:true,
-        color:color(item)}))}
+      events={compactMonth ? [] : visibleItems.map(item => {
+        const start=bounds && Date.parse(item.start)<Date.parse(bounds[0]) ? bounds[0] : item.start
+        const end=bounds && item.end && Date.parse(item.end)>Date.parse(bounds[1]) ? bounds[1] : item.end
+        return {id:item.id,title:item.title,start:item.allDay ? day(start).toISODate()! : start,
+          end:item.allDay && end ? day(end).toISODate()! : end || undefined,allDay:item.allDay,interactive:!!onSelect,
+          color:color(item),startEditable:start===item.start && end===item.end && (canMove?.(item) ?? false),durationEditable:false}
+      })}
+      eventDidMount={({el,view:calendarView})=>{
+        if (!onSelect) return
+        const control=calendarView.type.startsWith('list') ? el.querySelector('.fc-list-event-title a') : el
+        control?.setAttribute('role','button')
+      }}
+      eventDrop={info => {
+        const item=visibleItems.find(occurrence=>occurrence.id===info.event.id)
+        const start=info.event.start?.toISOString()
+        const end=info.event.end?.toISOString() ?? null
+        const allDay=info.event.allDay
+        info.revert()
+        if (item && start && allDay===item.allDay && canMove?.(item)) onMove?.(item,start,end)
+      }}
       eventClick={info => {
         const item = visibleItems.find(occurrence => occurrence.id===info.event.id)
         if (item) onSelect?.(item)

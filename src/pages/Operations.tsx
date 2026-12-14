@@ -1,89 +1,78 @@
 import { useQuery } from '@tanstack/react-query'
-import { Bell, Box, CalendarDays, Check, Download, FileText, History, Megaphone, MessageSquare, Pencil, Plus, Search, Settings2, Shield, UsersRound } from 'lucide-react'
+import { Bell, CalendarDays, Check, Download, FileText, Palette, Pencil, Plus, Search, Settings2, Shield, UsersRound } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { account,can,capabilities,day,db,downloadCsv,now,pretty,rpc,unwrap,useAction,useDirectory,useRows,values,type Alert,type Notice,type Profile } from '../data'
+import { calendarDateFilter } from '../calendar-range'
+import { account,can,capabilities,day,db,downloadCsv,now,pretty,rpc,unwrap,useAction,useDirectory,values,type Alert,type Profile } from '../data'
 import { Avatar,Busy,Button,Card,Dialog,Empty,ErrorText,Field,PageTitle,Status } from '../ui/controls'
 import { NotificationList } from '../ui/NotificationList'
+import { NotificationPreferences } from '../ui/NotificationPreferences'
+import { useUnreadNotificationCount } from '../notification-data'
+import { canManageAnnouncementCategories } from '../announcement-categories'
+import { WorkflowSettingsPanel } from '../ui/WorkflowSettingsPanel'
+import { AuditPhaseSettings } from '../ui/AuditPhaseSettings'
+import { AnnouncementCategorySettings } from '../ui/AnnouncementCategorySettings'
 import { useCategories } from '../calendar-data'
-import { periodLabel,type ApprovedTask,type ReportPeriod,type ReportRow } from '../accomplishments'
+import { periodLabel,reportStatusNames,type ApprovedTask,type ReportPeriod,type ReportRow,type SavedAccomplishment } from '../accomplishments'
 import AccomplishmentEditor from './AccomplishmentEditor'
+import { AccomplishmentReviewQueue } from '../ui/AccomplishmentReviewQueue'
+import { PersonalSessions } from '../ui/PersonalSessions'
+import { PersonalAccountActivity } from '../ui/PersonalAccountActivity'
+import { AdministrationHealth } from '../ui/AdministrationHealth'
+import { AdministrationActivityLog } from '../ui/AdministrationActivityLog'
+import { OfficeInformationSettings } from '../ui/OfficeInformationSettings'
+import { useTheme, type InterfaceDensity, type ThemePreference } from '../theme'
 
-export function Announcements({user}:{user:Profile}) {
-  const [params,setParams]=useSearchParams()
-  const noticeId=params.get('notice')
-  const notice=useQuery({queryKey:['announcements',noticeId],queryFn:()=>{
-    const query=db.from('announcements').select('*').order('created_at',{ascending:false})
-    return unwrap<Notice[]>(noticeId ? query.eq('id',noticeId) : query.limit(200))
-  }})
-  const people=useDirectory()
-  const [open,setOpen]=useState(false)
-  const ack=useQuery({queryKey:['announcement_acknowledgements'],queryFn:()=>unwrap<{announcement_id:string;user_id:string}[]>(db.from('announcement_acknowledgements').select('announcement_id,user_id'))})
-  const acknowledge=useAction((id:string)=>unwrap(db.from('announcement_acknowledgements').insert({announcement_id:id})),['announcement_acknowledgements'])
-  const publish=useAction((input:Record<string,string>)=>unwrap(db.from('announcements').insert({title:input.title,body:input.body,acknowledgement_required:input.ack==='on'})),['announcements','notifications'],()=>setOpen(false))
-  return <><PageTitle title="Announcements" icon={Megaphone} description="Office notices and acknowledgements.">
-    {noticeId && <Button onClick={()=>setParams({})}>All announcements</Button>}
-    {can(user,'notices:manage') && <Button variant="primary" onClick={()=>{publish.reset();setOpen(true)}}><Plus size={17}/> Post notice</Button>}
-  </PageTitle><ErrorText issue={notice.error || ack.error || acknowledge.error}/>
-  {notice.isPending ? <Busy/> : notice.data?.length ? <div className="stack">{notice.data.map(item=>{
-    const seen=ack.data?.some(row=>row.announcement_id===item.id && row.user_id===user.id)
-    return <Card key={item.id} title={item.title} icon={Megaphone} className="announcement" description={(people.data?.find(p=>p.id===item.author_id)?.full_name || 'Office')+' · '+pretty(item.created_at)}>
-      <p className="article-body preserve">{item.body}</p>
-      {item.acknowledgement_required && <div className="actions">{seen ? <span className="badge completed"><Check size={14}/> Acknowledged</span> :
-        <Button onClick={()=>acknowledge.mutate(item.id)} disabled={acknowledge.isPending}>Acknowledge</Button>}
-        {can(user,'notices:manage') && <span className="muted">{ack.data?.filter(row=>row.announcement_id===item.id).length || 0} acknowledgements</span>}</div>}
-    </Card>
-  })}</div> : <Card><Empty title={noticeId ? 'Announcement unavailable' : 'No announcements yet'}/></Card>}
-  {open && <Dialog title="Post announcement" close={()=>setOpen(false)}><form className="form-grid" onSubmit={e=>{e.preventDefault();publish.mutate(values(e.currentTarget))}}>
-    <Field label="Title" wide><input name="title" required maxLength={160}/></Field>
-    <Field label="Announcement" wide><textarea name="body" rows={6} required maxLength={10000}/></Field>
-    <label className="check wide"><input type="checkbox" name="ack"/> Require staff acknowledgement</label>
-    <ErrorText issue={publish.error}/><div className="dialog-actions wide"><Button variant="primary" type="submit" disabled={publish.isPending}>Publish</Button></div>
-  </form></Dialog>}</>
-}
-
-export function Employees({user}:{user:Profile}) {
-  const staff=useDirectory()
-  const [search,setSearch]=useState(''),[editing,setEditing]=useState<{id:string;full_name:string}|null>(null)
-  const save=useAction((name:string)=>account({action:'rename',id:editing!.id,full_name:name}),['directory','profile'],()=>setEditing(null))
-  const people=staff.data?.filter(person=>(person.full_name+' '+person.designation).toLowerCase().includes(search.toLowerCase())) || []
-  return <><PageTitle title="Employees" icon={UsersRound} description="Find colleagues in the CIAS directory.">
-    <label className="search"><Search size={16}/><input aria-label="Search employees" placeholder="Search employees" value={search} onChange={e=>setSearch(e.target.value)}/></label>
-  </PageTitle><ErrorText issue={staff.error}/>{staff.isPending ? <Busy/> : people.length ? <div className="people-grid">{people.map(person=><Card key={person.id} className="person">
-    <div className="person-identity">
-      <Avatar name={person.full_name} large/><div><h2>{person.full_name}</h2><p>{person.designation}</p></div>
-      {can(user,'directory:edit') && <Button size="icon" variant="ghost" aria-label={'Edit '+person.full_name} onClick={()=>{save.reset();setEditing(person)}}><Pencil size={15}/></Button>}
-    </div>
-    <div className="actions person-actions">
-      {person.id!==user.id && <Link className="text-link" to={'/messages?person='+person.id}><MessageSquare size={15}/> Message</Link>}
-      <Link className="text-link" to={'/office-simulator?employee='+person.id}
-        aria-label={'View '+person.full_name+' in Office Simulator'}><Box size={15}/> View avatar</Link>
-    </div>
-  </Card>)}</div> : <Card><Empty title="No employees found"/></Card>}
-  {editing && <Dialog title="Edit directory name" close={()=>setEditing(null)}><form className="form-grid" onSubmit={e=>{e.preventDefault();save.mutate(values(e.currentTarget).full_name)}}>
-    <Field label="Full name" wide><input name="full_name" required maxLength={120} defaultValue={editing.full_name}/></Field><ErrorText issue={save.error}/>
-    <div className="dialog-actions wide"><Button type="submit" variant="primary" disabled={save.isPending}>Save name</Button></div>
-  </form></Dialog>}</>
-}
+export { Employees } from './Employees'
 
 export function Notifications() {
-  const alerts=useRows<Alert>('notifications')
+  const [module,setModule]=useState(''), [unreadOnly,setUnreadOnly]=useState(false), [visible,setVisible]=useState(30)
+  const filters:Record<string,string>={calendar:'href.like./?event=*,href.like./calendar*,href.like./events*',
+    tasks:'href.like./tasks*,href.like./projects*', messages:'href.like./messages*', announcements:'href.like./announcements*',
+    leave:'href.like./leave*',reports:'href.like./reports*'}
+  const alerts=useQuery({queryKey:['notifications','history',module,unreadOnly,visible],queryFn:()=>{
+    const query=db.from('notifications').select('*').order('created_at',{ascending:false}).order('id').limit(visible+1)
+    if (module) query.or(filters[module])
+    if (unreadOnly) query.is('read_at',null)
+    return unwrap<Alert[]>(query)
+  }})
+  const count=useUnreadNotificationCount()
   const mark=useAction(()=>rpc('mark_notifications'),['notifications'])
   return <div className="notifications-page"><PageTitle title="Notifications" icon={Bell} description="Invitations, approvals, assignments, and office updates.">
-    <Button onClick={()=>mark.mutate()} disabled={mark.isPending || !alerts.data?.some(row=>!row.read_at)}><Check size={16}/> Mark all as read</Button>
-  </PageTitle><Card className="notification-card"><ErrorText issue={alerts.error || mark.error}/>
-    <NotificationList items={alerts.data} loading={alerts.isPending}/>
+    <Button asChild><Link to="/settings"><Settings2 size={16}/> Notification preferences</Link></Button>
+    <Button onClick={()=>mark.mutate()} disabled={mark.isPending || !count.data}><Check size={16}/> Mark all as read</Button>
+  </PageTitle><Card className="notification-card"><ErrorText issue={alerts.error || count.error || mark.error}/>
+    <div className="work-filters">
+      <select aria-label="Notification module" value={module} onChange={event=>{setModule(event.target.value);setVisible(30)}}>
+        <option value="">All modules</option>
+        {Object.keys(filters).map(option=><option key={option} value={option}>{option[0].toUpperCase()+option.slice(1)}</option>)}
+      </select>
+      <label className="check"><input type="checkbox" checked={unreadOnly} onChange={event=>{setUnreadOnly(event.target.checked);setVisible(30)}}/> Unread only</label>
+    </div>
+    <NotificationList items={alerts.data?.slice(0,visible)} loading={alerts.isPending}/>
+    {(alerts.data?.length ?? 0)>visible && <Button onClick={()=>setVisible(visible+30)}>Load more notifications</Button>}
   </Card></div>
 }
 
 export function Reports({user}:{user:Profile}) {
-  const [period,setPeriod]=useState<ReportPeriod>(()=>({
-    from_date:now().startOf('month').toISODate()!,to_date:now().endOf('month').toISODate()!,
-  }))
+  const [params]=useSearchParams()
+  const linked=calendarDateFilter(params.get('from'),params.get('through'))
+  const ownerLink=params.get('own_report')==='1' && !!linked
+  return <ReportsWorkspace key={ownerLink ? linked.first+'|'+linked.last : 'reports'} user={user} ownerLink={ownerLink}/>
+}
+
+function ReportsWorkspace({user,ownerLink}:{user:Profile;ownerLink:boolean}) {
+  const [params]=useSearchParams()
+  const [period,setPeriod]=useState<ReportPeriod>(()=>{
+    const linked=calendarDateFilter(params.get('from'),params.get('through'))
+    return linked && !params.has('review') ? {from_date:linked.first,to_date:linked.last} :
+      {from_date:now().startOf('month').toISODate()!,to_date:now().endOf('month').toISODate()!}
+  })
   const [dirty,setDirty]=useState(false)
+  const [openingSaved,setOpeningSaved]=useState(ownerLink)
   const [error,setError]=useState('')
-  const saved=useQuery({queryKey:['accomplishment-periods',user.id],queryFn:()=>unwrap<{period_start:string;period_end:string}[]>(
-    db.from('accomplishment_report_drafts').select('period_start,period_end').eq('owner_id',user.id)
+  const saved=useQuery({queryKey:['accomplishment-periods',user.id],queryFn:()=>unwrap<Pick<SavedAccomplishment,'period_start'|'period_end'|'status'>[]>(
+    db.from('accomplishment_report_drafts').select('period_start,period_end,status').eq('owner_id',user.id)
       .order('period_start',{ascending:false}).limit(100),
   )})
   const key=period.from_date+'|'+period.to_date
@@ -97,10 +86,13 @@ export function Reports({user}:{user:Profile}) {
     setError('')
     if (next.from_date+'|'+next.to_date===key) return
     if (dirty && !window.confirm('Discard unsaved changes and open another reporting period?')) return
+    setOpeningSaved(false)
     setPeriod(next)
   }
   return <><PageTitle title="Reports" icon={FileText} description="Prepare and export your accomplishment reports."/>
     <div className="stack">
+      {can(user,'reports:view') ? <AccomplishmentReviewQueue user={user}/> : params.has('review') &&
+        <Card><Empty title="Report unavailable"/></Card>}
       <Card title="Reporting period" icon={CalendarDays}>
         <form className="report-filters" key={key} onSubmit={event=>{
           event.preventDefault()
@@ -111,21 +103,21 @@ export function Reports({user}:{user:Profile}) {
           <Field label="Through"><input type="date" name="to_date" defaultValue={period.to_date} required/></Field>
           <Button type="submit">Apply dates</Button>
         </form>
-        {!!saved.data?.length && <div className="compact-form"><Field label="Saved drafts">
+        {!!saved.data?.length && <div className="compact-form"><Field label="Saved reports">
           <select value={saved.data.some(record=>record.period_start+'|'+record.period_end===key) ? key : ''} onChange={event=>{
             const [from_date,to_date]=event.target.value.split('|')
             if (from_date && to_date) openPeriod({from_date,to_date})
           }}>
             <option value="">Choose a saved period</option>
             {saved.data.map(row=><option key={row.period_start+'|'+row.period_end} value={row.period_start+'|'+row.period_end}>
-              {periodLabel({from_date:row.period_start,to_date:row.period_end})}
+              {periodLabel({from_date:row.period_start,to_date:row.period_end})} · {reportStatusNames[row.status]}
             </option>)}
           </select>
         </Field></div>}
         {error && <p role="alert" className="error">{error}</p>}
         <ErrorText issue={saved.error}/>
       </Card>
-      <AccomplishmentEditor key={user.id+'|'+key} user={user} period={period} onDirty={setDirty}/>
+      <AccomplishmentEditor key={user.id+'|'+key} user={user} period={period} onDirty={setDirty} savedOnly={openingSaved}/>
       {can(user,'reports:view') && <OfficeReports user={user} range={period}/>}
     </div>
   </>
@@ -158,6 +150,7 @@ function OfficeReports({user,range}:{user:Profile;range:ReportPeriod}) {
 
 export function Settings({user}:{user:Profile}) {
   const [password,setPassword]=useState(false)
+  const {preference,setPreference,density,setDensity}=useTheme()
   const save=useAction((data:Record<string,string>)=>rpc('save_birthday',{month_number:data.month ? Number(data.month) : null,
     day_number:data.day ? Number(data.day) : null,visible:data.visible==='on'}),['profile','directory'])
   return <><PageTitle title="Settings" icon={Settings2} description="Manage your profile and account preferences."/>
@@ -171,7 +164,24 @@ export function Settings({user}:{user:Profile}) {
         <ErrorText issue={save.error}/>
       </form>
     </Card>
-    <Card title="Account security" icon={Shield} description="Change your password whenever you need to."><Button onClick={()=>setPassword(true)}>Change password</Button></Card></div>
+    <Card title="Appearance" icon={Palette} description="Appearance choices are saved in this browser.">
+      <div className="form-grid compact-form"><Field label="Theme">
+        <select value={preference} onChange={event=>setPreference(event.target.value as ThemePreference)}>
+          <option value="light">Light</option>
+          <option value="dark">Dark</option>
+          <option value="system">System (device theme)</option>
+        </select>
+      </Field><Field label="Interface density">
+        <select value={density} onChange={event=>setDensity(event.target.value as InterfaceDensity)}>
+          <option value="comfortable">Comfortable</option>
+          <option value="compact">Compact</option>
+        </select>
+      </Field></div>
+    </Card>
+    <NotificationPreferences userId={user.id}/>
+    <Card title="Account security" icon={Shield} description="Change your password whenever you need to."><Button onClick={()=>setPassword(true)}>Change password</Button></Card>
+    <PersonalSessions userId={user.id}/>
+    <PersonalAccountActivity userId={user.id}/></div>
     {password && <Dialog title="Change password" close={()=>setPassword(false)}><PasswordForm/></Dialog>}
   </>
 }
@@ -193,8 +203,6 @@ export function PasswordForm() {
 export function Administration({user}:{user:Profile}) {
   const categories=useCategories()
   const roster=useQuery({queryKey:['account-list'],enabled:user.system_role==='superadmin',queryFn:()=>account<{accounts:Profile[]}>({action:'list'})})
-  const logs=useQuery({queryKey:['activity_logs'],enabled:user.system_role==='superadmin',
-    queryFn:()=>unwrap<{id:number;entity:string;action:string;created_at:string;actor_id:string|null}[]>(db.from('activity_logs').select('*').order('id',{ascending:false}).limit(30))})
   const [editing,setEditing]=useState<Profile|'new'|null>(null),[reset,setReset]=useState<Profile|null>(null)
   const [createdUsername,setCreatedUsername]=useState('')
   const update=useAction(async (input:Record<string,unknown>)=>{
@@ -202,10 +210,12 @@ export function Administration({user}:{user:Profile}) {
     if (input.action==='create' && response.username) setCreatedUsername(response.username)
   },['account-list','directory','activity_logs'],()=>{setEditing(null);setReset(null)})
   const categorySave=useAction((data:Record<string,string>)=>unwrap(db.from('event_categories').update({color:data.color,icon:data.icon}).eq('id',data.id)),['event_categories'])
-  return <><PageTitle title="Administration" icon={Shield} description="Manage office calendar settings and authorized accounts.">
+  return <><PageTitle title="Administration" icon={Shield} description="Manage office settings and authorized accounts.">
     {user.system_role==='superadmin' && <Button variant="primary" onClick={()=>{update.reset();setCreatedUsername('');setEditing('new')}}><Plus size={17}/> Add account</Button>}
   </PageTitle><div className="stack">
     {user.system_role==='superadmin' && <>
+      <AdministrationHealth userId={user.id}/>
+      <OfficeInformationSettings userId={user.id}/>
       <Card title="Staff accounts" icon={UsersRound} description="System roles and office capabilities are assigned independently.">
         {createdUsername && <p className="badge completed" role="status">Account created for <strong>{createdUsername}</strong></p>}
         <ErrorText issue={roster.error || update.error}/>{roster.isPending ? <Busy/> : <div className="table-wrap"><table>
@@ -218,10 +228,7 @@ export function Administration({user}:{user:Profile}) {
               <Button size="small" onClick={()=>{if(window.confirm('Revoke all sessions for '+person.full_name+'?')) update.mutate({action:'revoke',id:person.id})}}>Revoke sessions</Button></div></td>
           </tr>)}</tbody></table></div>}
       </Card>
-      <Card title="Activity log" icon={History} description="Recent account, engagement, and calendar actions.">
-        <ErrorText issue={logs.error}/>{logs.data?.length ? <div className="record-list">{logs.data.map(row=><div className="record-row" key={row.id}><FileText size={16}/>
-          <div><strong>{row.entity} · {row.action}</strong><small>{roster.data?.accounts.find(p=>p.id===row.actor_id)?.full_name || 'System'} · {pretty(row.created_at)}</small></div></div>)}</div> : <Empty title="No recorded activity"/>}
-      </Card>
+      <AdministrationActivityLog userId={user.id} accounts={roster.data?.accounts}/>
     </>}
     <Card title="Calendar categories" icon={CalendarDays} description="Set colors and icons for the ten office categories.">
       <ErrorText issue={categories.error || categorySave.error}/><div className="record-list">{categories.data?.map(category=><form className="record-row category-row" key={category.id}
@@ -231,6 +238,7 @@ export function Administration({user}:{user:Profile}) {
         <select name="icon" aria-label={category.name+' icon'} defaultValue={category.icon}>{['calendar','cake','users','building','plane','flag','book','sun','sparkles'].map(icon=><option key={icon}>{icon}</option>)}</select>
         <Button type="submit" size="small" disabled={categorySave.isPending}>Save</Button></form>)}</div>
     </Card>
+    {canManageAnnouncementCategories(user) && <><AnnouncementCategorySettings/><WorkflowSettingsPanel/><AuditPhaseSettings/></>}
   </div>
   {editing && <AccountEditor person={editing==='new' ? null : editing} close={()=>setEditing(null)} save={data=>update.mutate(data)} busy={update.isPending} issue={update.error}/>}
   {reset && <Dialog title={'Reset password for '+reset.username} close={()=>setReset(null)}><form className="form-grid" onSubmit={e=>{e.preventDefault();update.mutate({action:'reset',id:reset.id,password:values(e.currentTarget).password})}}>

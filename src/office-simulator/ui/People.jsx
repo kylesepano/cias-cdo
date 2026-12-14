@@ -1,17 +1,12 @@
-import { Archive, Armchair, BriefcaseBusiness, CalendarOff, Clock3, Coffee, Droplet, Footprints, Laptop, MessageCircle, Printer, Sun, Users, Utensils } from 'lucide-react'
 import { activities, formatTime } from '../sim/engine.js'
 import { avatars } from '../data/avatars.js'
 import { StaffPortrait } from './StaffPortrait.jsx'
 
-const icons = {
-  away: Archive, coffee: Coffee, walk: Footprints, work: Laptop, chat: MessageCircle, print: Printer,
-  field: BriefcaseBusiness, leave: CalendarOff, lunch: Utensils, water: Droplet, holiday: Sun, overtime: Clock3,
-  meeting: Users, chair: Armchair,
-}
+import { activityIcons } from './activityIcons.js'
 
 export function Activity({ activity, withLabel = true }) {
   const { label, tone, icon } = activities[activity]
-  const Icon = icons[icon]
+  const Icon = activityIcons[icon]
   return <span className={'activity-badge tone-' + tone} title={label}>
     <Icon size={13} strokeWidth={2.1} aria-hidden="true" />{withLabel && <span>{label}</span>}
   </span>

@@ -6,12 +6,15 @@ import { pages } from '../calendar-data'
 import { can, db, now, pretty, rpc, useAction, useDirectory, values, type Person, type Profile } from '../data'
 import { canReviewLeaveCancellation, daysLabel, hoursLabel, leaveDayMinutes, leaveKeys, timeInput, timeLabel, useLeaveBalances, useLeaveTypes,
   usePendingLeave, usePendingLeaveCancellations, weekdayMinutes, type LeaveRequest, type LeaveType } from '../leave-data'
+import { LeaveSummary } from '../ui/LeaveSummary'
+import { LeaveCreditLedger } from '../ui/LeaveCreditLedger'
+import { findLeaveOverlaps, LeaveOverlapWarning, type LeaveOverlap } from '../ui/LeaveOverlapWarning'
 import { Avatar, Busy, Button, Card, Dialog, Empty, ErrorText, Field, PageTitle, Status } from '../ui/controls'
 
 type RequestEditor = { request?: LeaveRequest; forEmployee?: boolean }
 type LeaveTypeEditor = { type?: LeaveType }
 type BalanceEditor = { employee: string; type: LeaveType; minutes: number; remove?: boolean }
-const views = [['mine', 'My leave'], ['review', 'Review requests'], ['credits', 'Manage credits'], ['types', 'Leave types']] as const
+const views = [['mine', 'My leave'], ['review', 'Review requests'], ['credits', 'Manage credits'], ['types', 'Leave types'], ['summary', 'Leave summary']] as const
 const requestStatuses = [
   ['all', 'All'], ['pending', 'Pending'], ['approved', 'Approved'], ['declined', 'Denied'], ['cancelled', 'Cancelled'],
   ['cancellation', 'Awaiting cancellation'],
@@ -37,33 +40,54 @@ function RequestForm({ user, editor, people, types, close }: {
   const [hours, setHours] = useState(request?.start_minute != null ? String(request.credit_minutes! / 60) : '1')
   const [time, setTime] = useState(timeInput(request?.start_minute ?? 8 * 60))
   const balances = useLeaveBalances(employee)
-  const preview = hourly ? Math.round(Number(hours) * 60) : weekdayMinutes(first, last)
+  const policy=types.find(type=>type.id===typeId)
+  const dailyCharge=policy?.daily_charge_minutes ?? leaveDayMinutes
   const [h, m] = time.split(':').map(Number)
   const start = h * 60 + m
+  const hourlyMinutes=Math.round(Number(hours)*60)
+  const sameWindow=request?.type_id===typeId && request?.starts_on===first &&
+    request?.ends_on===(hourly ? first : last) && request?.start_minute===(hourly ? start : null) &&
+    (!hourly || request?.credit_minutes===hourlyMinutes)
+  const preview = sameWindow && request?.credit_minutes!=null ? request.credit_minutes :
+    hourly ? hourlyMinutes : weekdayMinutes(first,last,dailyCharge)
+  const hourlyAllowed=policy?.allow_hourly!==false || sameWindow && hourly
   const credit = (balances.data?.find(item => item.type_id === typeId)?.available_minutes ?? 0) +
     (request?.type_id === typeId ? request.credit_minutes ?? 0 : 0)
   const hasCredit = balances.isSuccess && preview > 0 && preview <= credit
-  const validWindow = !hourly || (Number.isInteger(start) && start + preview <= 1440)
-  const save = useAction((reason: string) => rpc('save_leave_request', {
-    target: request?.id ?? null, employee, leave_type: typeId, first_day: first, last_day: hourly ? first : last,
-    start_at_minute: hourly ? start : null, duration_minutes: hourly ? preview : null, reason_text: reason,
-  }), leaveKeys, close)
-  return <Dialog title={request ? 'Edit leave request' : editor.forEmployee ? 'Add leave request' : 'Request leave'} close={close}>
-    <form className="form-grid" onSubmit={event => {
+  const validWindow = !hourly || (hourlyAllowed && Number.isInteger(start) && start + preview <= 1440)
+  const [warning,setWarning]=useState<{key:string;rows:LeaveOverlap[]}|null>(null)
+  const window={employee,exclude_request:request?.id ?? null,first_day:first,last_day:hourly ? first : last,
+    start_at_minute:hourly ? start : null,duration_minutes:hourly ? preview : null}
+  const windowKey=JSON.stringify(window)
+  const visibleWarning=warning?.key===windowKey ? warning.rows : null
+  const check=useAction(async (reason:string)=>{
+    const rows=await findLeaveOverlaps(window)
+    if (rows.length && JSON.stringify(rows)!==JSON.stringify(visibleWarning)) {
+      setWarning({key:windowKey,rows})
+      return false
+    }
+    await rpc('save_leave_request',{
+      target:window.exclude_request,employee:window.employee,leave_type:typeId,first_day:window.first_day,last_day:window.last_day,
+      start_at_minute:window.start_at_minute,duration_minutes:window.duration_minutes,reason_text:reason,
+    })
+    return true
+  },leaveKeys)
+  return <Dialog title={request ? 'Edit leave request' : editor.forEmployee ? 'Add leave request' : 'Request leave'} close={()=>{if (!check.isPending) close()}}>
+    <form className="form-grid" onChange={()=>setWarning(null)} onSubmit={event => {
       event.preventDefault()
-      if (employee && typeId && hasCredit && validWindow) save.mutate(values(event.currentTarget).reason)
+      if (employee && typeId && hasCredit && validWindow) check.mutate(values(event.currentTarget).reason,{onSuccess:saved=>{if (saved) close()}})
     }}>
       {editor.forEmployee && !request && <Field label="Employee" wide><select required value={employee} onChange={event => setEmployee(event.target.value)}>
         <option value="" disabled>Select an employee</option>
         {people.map(person => <option value={person.id} key={person.id}>{person.full_name}</option>)}
       </select></Field>}
-      <Field label="Leave type"><select required value={typeId} onChange={event => setTypeId(event.target.value)}>
+      <Field label="Leave type"><select required value={typeId} onChange={event => {const id=event.target.value;setTypeId(id);if (types.find(type=>type.id===id)?.allow_hourly===false) setHourly(false)}}>
         <option value="" disabled>Select a leave type</option>
         {types.filter(type => type.active || type.id === request?.type_id).map(type =>
           <option value={type.id} key={type.id}>{type.name}</option>)}
       </select></Field>
       <Field label="Request in"><select value={hourly ? 'hours' : 'days'} onChange={event => setHourly(event.target.value === 'hours')}>
-        <option value="days">Days</option><option value="hours">Hours</option>
+        <option value="days">Days</option><option value="hours" disabled={!hourlyAllowed}>Hours</option>
       </select></Field>
       <Field label={hourly ? 'Date' : 'First day'}><input type="date" value={first} required onChange={event => {
         setFirst(event.target.value)
@@ -74,14 +98,18 @@ function RequestForm({ user, editor, people, types, close }: {
         <Field label="Number of hours"><input type="number" min="0.01" max="24" step="any" value={hours} required onChange={event => setHours(event.target.value)}/></Field></>}
       <Field label="Reason (visible to leave reviewers)" wide><textarea name="reason" rows={3} maxLength={4000} required defaultValue={request?.reason}/></Field>
       <div className="leave-credit-preview wide" aria-live="polite">
-        <strong>{preview > 0 ? (hourly ? hoursLabel(preview) : daysLabel(preview)) + ' to deduct' : 'Choose a valid duration'}</strong>
-        <span>{hourly ? 'Hourly requests must end on the same date.' : 'One day uses 8 hours of credit. Only weekdays count.'}</span>
+        <strong>{preview > 0 ? hoursLabel(preview) + ' to deduct' : 'Choose a valid duration'}</strong>
+        <span>{hourly ? 'Hourly requests must end on the same date.' : 'Each weekday uses '+hoursLabel(dailyCharge)+' of credit.'}</span>
+        {policy && !policy.allow_hourly && <span>This leave type accepts day-based requests only.</span>}
+        {!!policy?.eligible_classifications.length && <span>Eligible classifications: {policy.eligible_classifications.join(', ')}.</span>}
+        {sameWindow && <span>The original charge applies while the existing leave window stays the same.</span>}
         {typeId && employee && balances.isSuccess && <span>{hoursLabel(credit)} available for this request.
           {preview > credit && ' Insufficient credits.'}</span>}
       </div>
-      <ErrorText issue={save.error || balances.error}/>
-      <div className="dialog-actions wide"><Button type="submit" variant="primary" disabled={save.isPending || !hasCredit || !validWindow}>
-        {request ? 'Save changes' : 'Submit request'}
+      {visibleWarning && <LeaveOverlapWarning rows={visibleWarning}/>}
+      <ErrorText issue={check.error || balances.error}/>
+      <div className="dialog-actions wide"><Button type="submit" variant="primary" disabled={check.isPending || !hasCredit || !validWindow}>
+        {check.isPending ? 'Checking dates...' : visibleWarning ? 'Continue despite overlap' : request ? 'Save changes' : 'Submit request'}
       </Button></div>
     </form>
   </Dialog>
@@ -120,13 +148,22 @@ function BalanceForm({ editor, close }: { editor: BalanceEditor; close: () => vo
 
 function TypeForm({ editor, close }: { editor: LeaveTypeEditor; close: () => void }) {
   const type = editor.type
-  const save = useAction((data: Record<string, string>) => rpc('save_leave_type', {
-    target: type?.id ?? null, label: data.name, enabled: type?.active ?? true,
+  const save = useAction((data: Record<string, string>) => rpc('save_leave_type_policy', {
+    target:type?.id ?? null,label:data.name,daily_minutes:Number(data.daily_minutes),hourly_allowed:data.hourly==='on',
+    classifications:data.classifications.split(',').map(value=>value.trim()).filter(Boolean),
+    expected_policy_version:type?.policy_version ?? null,
   }), leaveKeys, close)
   return <Dialog title={type ? 'Edit leave type' : 'Add leave type'} close={close}><form className="stack" onSubmit={event => {
     event.preventDefault(); save.mutate(values(event.currentTarget))
   }}>
     <Field label="Leave type name"><input name="name" required maxLength={80} defaultValue={type?.name}/></Field>
+    <Field label="Minutes charged per weekday"><input name="daily_minutes" type="number" min={1} max={1440}
+      step={1} required defaultValue={type?.daily_charge_minutes ?? leaveDayMinutes}/></Field>
+    <label className="check"><input type="checkbox" name="hourly" defaultChecked={type?.allow_hourly ?? true}/> Allow hourly requests</label>
+    <Field label="Eligible employment classifications"><input name="classifications" maxLength={6050}
+      defaultValue={type?.eligible_classifications.join(', ')}
+      placeholder="Leave blank for all classifications"/></Field>
+    <p className="muted">Separate classifications with commas and use the names from employee profiles. Changes apply when a request is created or its dates, hours, or leave type change.</p>
     <ErrorText issue={save.error}/><div className="dialog-actions">
       <Button type="submit" variant="primary" disabled={save.isPending}>Save leave type</Button>
     </div>
@@ -151,6 +188,7 @@ export default function Leave({ user }: { user: Profile }) {
   const [balanceEditor, setBalanceEditor] = useState<BalanceEditor | null>(null)
   const [typeEditor, setTypeEditor] = useState<LeaveTypeEditor | null>(null)
   const [cancel, setCancel] = useState<LeaveRequest | null>(null)
+  const [approvalCandidate,setApprovalCandidate]=useState<{request:LeaveRequest;rows:LeaveOverlap[]}|null>(null)
   const [confirmCancellation, setConfirmCancellation] = useState<LeaveRequest | null>(null)
   const types = useLeaveTypes(), people = useDirectory(), pending = usePendingLeave(user.id, canReview)
   const pendingCancellations = usePendingLeaveCancellations(user)
@@ -168,7 +206,15 @@ export default function Leave({ user }: { user: Profile }) {
     }),
     refetchInterval: 30_000,
   })
-  const decide = useAction((input: { target: string; approve: boolean }) => rpc('review_leave', input), leaveKeys)
+  const decide = useAction((input: { target: string; approve: boolean }) => rpc('review_leave', input), leaveKeys,()=>setApprovalCandidate(null))
+  const checkApproval=useAction(async (request:LeaveRequest)=>{
+    const rows=await findLeaveOverlaps({employee:request.requester_id,exclude_request:request.id,
+      first_day:request.starts_on,last_day:request.ends_on,start_at_minute:request.start_minute,
+      duration_minutes:request.start_minute==null ? null : request.credit_minutes})
+    if (rows.length && (approvalCandidate?.request.id!==request.id || JSON.stringify(approvalCandidate.rows)!==JSON.stringify(rows))) {
+      setApprovalCandidate({request,rows})
+    } else await decide.mutateAsync({target:request.id,approve:true})
+  },[])
   const cancelRequest = useAction((target: string) => rpc('cancel_leave_request', { target }), leaveKeys, () => setCancel(null))
   const reviewCancellation = useAction((input: { target: string; requested_at: string; confirm: boolean }) =>
     rpc('review_leave_cancellation', input), leaveKeys, () => setConfirmCancellation(null))
@@ -215,7 +261,7 @@ export default function Leave({ user }: { user: Profile }) {
       {reviewCancellation.isSuccess && <p className="leave-cancellation-notice" role="status">
         {reviewCancellation.variables.confirm ? 'Cancellation confirmed. Leave credits returned.' : 'Cancellation declined. The leave stays approved.'}
       </p>}
-      <ErrorText issue={requests.error || decide.error || (!confirmCancellation ? reviewCancellation.error : null)}/>
+      <ErrorText issue={requests.error || (!approvalCandidate ? decide.error || checkApproval.error : null) || (!confirmCancellation ? reviewCancellation.error : null)}/>
       {requests.isPending ? <Busy/> : requests.data?.length ? <div className="record-list">{requests.data.map(request => {
         const name = request.requester_id === user.id ? user.full_name :
           directory.find(person => person.id === request.requester_id)?.full_name ?? 'Former employee'
@@ -233,7 +279,7 @@ export default function Leave({ user }: { user: Profile }) {
               <span><CalendarDays size={14} aria-hidden="true"/> {pretty(request.starts_on)}
                 {request.starts_on !== request.ends_on && ' – ' + pretty(request.ends_on)}</span>
               {request.credit_minutes != null && <span><Clock3 size={14} aria-hidden="true"/>
-              {request.start_minute == null ? daysLabel(request.credit_minutes) :
+              {request.start_minute == null ? hoursLabel(request.credit_minutes)+' charged' :
                 timeLabel(request.start_minute) + ' – ' + timeLabel(request.start_minute + request.credit_minutes) + ' · ' + hoursLabel(request.credit_minutes)}</span>}
             </div>
             <p className="leave-request-reason preserve">{request.reason}</p>
@@ -250,7 +296,7 @@ export default function Leave({ user }: { user: Profile }) {
               </>}
               {view === 'review' && canReview && request.status === 'pending' && request.requester_id !== user.id && <>
                 <Button size="small" onClick={() => decide.mutate({ target: request.id, approve: false })} disabled={decide.isPending}>Deny</Button>
-                <Button size="small" variant="primary" onClick={() => decide.mutate({ target: request.id, approve: true })} disabled={decide.isPending}>Approve</Button>
+                <Button size="small" variant="primary" onClick={() => checkApproval.mutate(request)} disabled={decide.isPending || checkApproval.isPending}>Approve</Button>
               </>}
               {view === 'review' && canReview && editable && !(request.status === 'approved' && request.requester_id === user.id) &&
                 <Button size="small" variant="ghost" onClick={() => setEditing({ request })}>Edit</Button>}
@@ -276,17 +322,33 @@ export default function Leave({ user }: { user: Profile }) {
         </div>
       })}</div>}
     </Card>}
+    {(view === 'mine' || view === 'credits') && <LeaveCreditLedger key={view==='mine' ? user.id : employee}
+      employee={view==='mine' ? user.id : employee} viewer={user.id} types={leaveTypes} people={directory}/>}
+    {view === 'summary' && canReview && <LeaveSummary viewerId={user.id} people={directory} types={leaveTypes}/>}
     {view === 'types' && <Card title="Leave types" action={<Button variant="primary" onClick={() => setTypeEditor({})}><Plus size={16}/> Add leave type</Button>}>
       <ErrorText issue={archive.error}/>
       <div className="record-list">{leaveTypes.map(type => <div className="record-row leave-admin-row" key={type.id}>
-        <div><strong>{type.name}</strong><small>{type.active ? 'Available for requests' : 'Archived'}</small></div>
+        <div><strong>{type.name}</strong><small>{type.active ? hoursLabel(type.daily_charge_minutes)+' per weekday / '+(type.allow_hourly ? 'Hourly requests allowed' : 'Days only') : 'Archived'}</small>
+          {type.eligible_classifications.length>0 && <small>Eligible: {type.eligible_classifications.join(', ')}</small>}</div>
         <div className="actions"><Button size="small" onClick={() => setTypeEditor({ type })}>Edit</Button>
           <Button size="small" variant="ghost" disabled={archive.isPending} onClick={() => archive.mutate(type)}>{type.active ? 'Archive' : 'Restore'}</Button></div>
       </div>)}</div>
     </Card>}
-    {editing && <RequestForm user={user} editor={editing} people={directory} types={leaveTypes} close={() => setEditing(null)}/>}
+    {(editing || (params.get('action')==='new' && leaveTypes.some(type=>type.active))) &&
+      <RequestForm user={user} editor={editing ?? {}} people={directory} types={leaveTypes} close={() => {
+        setEditing(null)
+        if (params.has('action')) { params.delete('action'); setParams(params,{replace:true}) }
+      }}/>}
     {balanceEditor && <BalanceForm editor={balanceEditor} close={() => setBalanceEditor(null)}/>}
     {typeEditor && <TypeForm editor={typeEditor} close={() => setTypeEditor(null)}/>}
+    {approvalCandidate && <Dialog title="Review overlapping leave" close={()=>{if (!checkApproval.isPending) setApprovalCandidate(null)}}>
+      <LeaveOverlapWarning rows={approvalCandidate.rows}/>
+      <ErrorText issue={decide.error || checkApproval.error}/>
+      <div className="dialog-actions">
+        <Button disabled={checkApproval.isPending} onClick={()=>setApprovalCandidate(null)}>Back to request</Button>
+        <Button variant="primary" disabled={checkApproval.isPending} onClick={()=>checkApproval.mutate(approvalCandidate.request)}>Approve despite overlap</Button>
+      </div>
+    </Dialog>}
     {cancel && <Dialog title={cancel.status === 'approved' ? 'Request leave cancellation' : 'Cancel leave request'} close={() => setCancel(null)}><div className="stack">
       <p><strong>{pretty(cancel.starts_on)}{cancel.starts_on !== cancel.ends_on && ' – '+pretty(cancel.ends_on)}</strong></p>
       {cancel.status === 'approved' ? <p>Your leave stays approved and your credits stay deducted until the Supervising Administrative Officer confirms the cancellation.</p> :

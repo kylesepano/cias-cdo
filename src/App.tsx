@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import type { Session } from '@supabase/supabase-js'
 import { useQuery,useQueryClient } from '@tanstack/react-query'
-import { ArrowRight, Bell, Box, CalendarDays, ChevronDown, ClipboardList, Eye, EyeOff, FileChartColumn, FolderOpen, LayoutDashboard, List, LockKeyhole, LogOut, Megaphone, Menu, MessageSquare, Moon, Settings as SettingsIcon, Shield, Sun, Umbrella, UsersRound, X } from 'lucide-react'
+import { ArrowRight, Bell, Box, CalendarDays, ChevronDown, ClipboardList, Eye, EyeOff, FileChartColumn, FolderOpen, LayoutDashboard, List, LockKeyhole, LogOut, Megaphone, Menu, MessageSquare, Moon, PanelLeftClose, PanelLeftOpen, Settings as SettingsIcon, Shield, Sun, Umbrella, UsersRound, X } from 'lucide-react'
 import { lazy,Suspense,useEffect,useRef,useState,type ReactNode } from 'react'
 import { useForm } from 'react-hook-form'
 import { Link,NavLink,Navigate,Route,Routes,useLocation } from 'react-router-dom'
@@ -9,7 +9,9 @@ import { z } from 'zod'
 import { account,can,configured,db,now,rpc,unwrap,useAction,useRows,type Alert,type Profile } from './data'
 import { Avatar,Brand,Busy,Button,ErrorText,Field,PageTitle } from './ui/controls'
 import { NotificationList } from './ui/NotificationList'
+import { useUnreadNotificationCount } from './notification-data'
 import { useTheme } from './theme'
+import { usePublicOfficeInformation, type OfficeInformation } from './office-information'
 
 const Dashboard=lazy(()=>import('./pages/Dashboard'))
 const OfficeSimulator=lazy(()=>import('./office-simulator/CiasOffice'))
@@ -22,7 +24,7 @@ const Projects=lazy(()=>import('./pages/Projects').then(module=>({default:module
 const ProjectDetails=lazy(()=>import('./pages/Projects').then(module=>({default:module.ProjectDetails})))
 const Engagements=lazy(()=>import('./pages/Work').then(module=>({default:module.Engagements})))
 const Workspace=lazy(()=>import('./pages/Work').then(module=>({default:module.Workspace})))
-const Announcements=lazy(()=>import('./pages/Operations').then(module=>({default:module.Announcements})))
+const Announcements=lazy(()=>import('./pages/Announcements'))
 const Leave=lazy(()=>import('./pages/Leave'))
 const Employees=lazy(()=>import('./pages/Operations').then(module=>({default:module.Employees})))
 const Notifications=lazy(()=>import('./pages/Operations').then(module=>({default:module.Notifications})))
@@ -106,25 +108,27 @@ export default function App() {
   </Routes></Suspense></Shell>
 }
 function AuthLayout({children}:{children:ReactNode}) {
+  const office=usePublicOfficeInformation()
   return <main className="auth-layout">
     <section className="auth-story">
       <Brand/>
       <div className="auth-art" aria-hidden="true"><i/><i/><i/><i/><b/><b/><b/></div>
-      <div className="auth-intro"><span><i/> CITY GOVERNMENT OF CAGAYAN DE ORO</span>
-        <h2>City Internal<br/>Audit Services.</h2><p>Office coordination for the CIAS team.</p></div>
+      <div className="auth-intro"><span><i/> {office.office_locality}</span>
+        <h2>{office.office_display_name}</h2><p>Office coordination for the CIAS team.</p></div>
       <footer><Shield size={15}/> Private staff workspace</footer>
     </section>
     <section className="auth-main"><div className="auth-theme"><ThemeToggle/></div><div className="mobile-brand"><Brand/></div><div className="auth-content">{children}</div>
-      <footer>City Internal Audit Services · Cagayan de Oro</footer></section>
+      <footer>{office.office_display_name} · {office.office_locality}</footer></section>
   </main>
 }
 function CalendarHome() {
+  const office=usePublicOfficeInformation()
   return <div className="calendar-home">
     <header className="calendar-home-header">
       <div className="calendar-home-frame">
         <Link to="/" aria-label="CIAS home"><Brand/></Link>
         <div className="calendar-home-actions">
-          <span className="calendar-home-office">City Internal Audit Services</span>
+          <div className="calendar-home-office">{office.office_display_name}<small>{office.office_locality}</small></div>
           <ThemeToggle/>
           <a className="calendar-home-sign-in" href="#staff-sign-in"><LockKeyhole size={15}/> Staff sign-in</a>
         </div>
@@ -135,12 +139,12 @@ function CalendarHome() {
       <div className="calendar-home-schedule">
         <Suspense fallback={<Busy/>}><SignedOutCalendar/></Suspense>
       </div>
-      <aside className="card calendar-home-login" id="staff-sign-in" tabIndex={-1} aria-labelledby="staff-sign-in-title"><Login/></aside>
+      <aside className="card calendar-home-login" id="staff-sign-in" tabIndex={-1} aria-labelledby="staff-sign-in-title"><Login office={office}/></aside>
     </main>
   </div>
 }
 
-function Login() {
+function Login({office}:{office:OfficeInformation}) {
   const [show,setShow]=useState(false)
   const {register,handleSubmit,setError,formState:{errors,isSubmitting}}=useForm<z.infer<typeof identity>>({resolver:zodResolver(identity)})
   const submit=handleSubmit(async (fields)=>{
@@ -151,7 +155,9 @@ function Login() {
     } catch (error) { setError('root',{message:error instanceof Error ? error.message : 'Sign-in failed.'}) }
   })
   return <><div className="auth-icon"><LockKeyhole size={20}/></div>
-    <h2 id="staff-sign-in-title">Sign in to CIAS</h2><p>Use your staff account to see the full office calendar and workspace.</p>
+    <h2 id="staff-sign-in-title">Sign in to CIAS</h2>
+    <p className="calendar-home-login-office">{office.office_display_name} · {office.office_locality}</p>
+    <p>Use your staff account to see the full office calendar and workspace.</p>
     <form className="stack" onSubmit={submit}>
       <Field label="Username"><input autoComplete="username" placeholder="Enter username" {...register('username')} aria-invalid={!!errors.username}/></Field>
       {errors.username && <p className="error" role="alert">{errors.username.message}</p>}
@@ -167,6 +173,7 @@ function Login() {
 }
 function Shell({user,children}:{user:Profile;children:ReactNode}) {
   const path=useLocation().pathname
+  const {density,sidebarCollapsed,toggleSidebar}=useTheme()
   const [drawer,setDrawer]=useState(false)
   const [openPanel,setOpenPanel]=useState<'account'|'notifications'|null>(null)
   const drawerRef=useRef<HTMLDialogElement>(null)
@@ -175,7 +182,8 @@ function Shell({user,children}:{user:Profile;children:ReactNode}) {
   const cache=useQueryClient()
   const alerts=useRows<Alert>('notifications','created_at',12)
   const markRead=useAction(()=>rpc('mark_notifications'),['notifications'])
-  const count=alerts.data?.filter(item=>!item.read_at).length || 0
+  const unread=useUnreadNotificationCount()
+  const count=unread.data ?? 0
   const notificationsOpen=openPanel==='notifications'
   const accountOpen=openPanel==='account'
   useEffect(()=>{
@@ -183,6 +191,12 @@ function Shell({user,children}:{user:Profile;children:ReactNode}) {
     if (drawer && element && !element.open) element.showModal()
     if (!drawer && element?.open) element.close()
   },[drawer])
+  useEffect(()=>{
+    const desktop=window.matchMedia('(width > 740px)')
+    const closeOnDesktop=()=>{if (desktop.matches) setDrawer(false)}
+    desktop.addEventListener('change',closeOnDesktop)
+    return ()=>desktop.removeEventListener('change',closeOnDesktop)
+  },[])
   useEffect(()=>{
     if (!openPanel) return
     const panel=openPanel==='account' ? shortcuts : notificationArea
@@ -192,8 +206,9 @@ function Shell({user,children}:{user:Profile;children:ReactNode}) {
       }
     }
     const key=(event:KeyboardEvent)=>{
-      if (event.key!=='Escape') return
-      if (panel.current?.contains(document.activeElement)) panel.current.querySelector('button')?.focus()
+      if (event.key!=='Escape' || event.defaultPrevented || !panel.current?.contains(document.activeElement)) return
+      event.preventDefault()
+      panel.current.querySelector('button')?.focus()
       setOpenPanel(null)
     }
     document.addEventListener('click',close); document.addEventListener('keydown',key)
@@ -203,36 +218,48 @@ function Shell({user,children}:{user:Profile;children:ReactNode}) {
     const channel=db.channel('cias-notifications-'+user.id)
       .on('postgres_changes',{event:'INSERT',schema:'public',table:'notifications',filter:'recipient_id=eq.'+user.id},
         ()=>void cache.invalidateQueries({queryKey:['notifications']}))
+      .on('postgres_changes',{event:'UPDATE',schema:'public',table:'notifications',filter:'recipient_id=eq.'+user.id},
+        ()=>void cache.invalidateQueries({queryKey:['notifications']}))
       .subscribe()
     return ()=>{void db.removeChannel(channel)}
   },[cache,user.id])
   const section=path.startsWith('/engagements/') ? 'Audit Engagements' : path.startsWith('/projects/') ? 'Projects' : pageNames[path] || 'Workspace'
+  const sidebarAction=sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'
   const links=(close?:()=>void)=><>
-    <Link className="sidebar-brand" to="/" onClick={close}><Brand/></Link>
+    <Link className="sidebar-brand" to="/" onClick={close} aria-label="CIAS home" title="CIAS home"><Brand/></Link>
     <nav aria-label="Workspace navigation">{nav.map(group=>{
       const items=group.items.filter(item=>!('require' in item) || typeof item.require==='string' && can(user,item.require))
-      return items.length ? <div className="nav-group" key={group.title}><p>{group.title}</p>{items.map(({href,label,icon:Icon})=><NavLink key={href} to={href} end={href==='/'} onClick={close}><Icon size={18}/>{label}</NavLink>)}</div> : null
+      return items.length ? <div className="nav-group" key={group.title}><p>{group.title}</p>{items.map(({href,label,icon:Icon})=><NavLink key={href} to={href} end={href==='/'} onClick={close} aria-label={label} title={label}><Icon size={18} aria-hidden="true"/><span>{label}</span></NavLink>)}</div> : null
     })}</nav>
     <div className="sidebar-foot">
-      <NavLink to="/settings" onClick={close}><SettingsIcon size={18}/> Settings</NavLink>
+      <NavLink to="/settings" onClick={close} aria-label="Settings" title="Settings"><SettingsIcon size={18} aria-hidden="true"/><span>Settings</span></NavLink>
       <div className="sidebar-person"><Avatar name={user.full_name}/><div><strong>{user.full_name}</strong><small>{user.designation}</small></div></div>
     </div>
   </>
-  return <div className="app-shell">
+  return <div className="app-shell" data-density={density} data-sidebar={sidebarCollapsed ? 'collapsed' : 'expanded'}>
     <a className="skip-link" href="#workspace-content">Skip to workspace</a>
-    <aside className="sidebar">{links()}</aside>
-    <dialog ref={drawerRef} className="mobile-drawer sidebar" aria-label="Workspace navigation"
+    <aside className="sidebar" id="desktop-sidebar">{links()}</aside>
+    <dialog ref={drawerRef} className="mobile-drawer sidebar" id="mobile-sidebar" aria-label="Workspace navigation"
       onCancel={()=>setDrawer(false)} onClick={e=>{if(e.target===e.currentTarget)setDrawer(false)}}>
       <Button size="icon" variant="ghost" className="close-drawer" aria-label="Close navigation" onClick={()=>setDrawer(false)}><X size={21}/></Button>{links(()=>setDrawer(false))}
     </dialog>
     <div className="workspace">
       <header className="topbar">
-        <div className="breadcrumb"><Button className="drawer-button" size="icon" variant="ghost" aria-label="Open navigation" onClick={()=>setDrawer(true)}><Menu size={23}/></Button>
+        <div className="breadcrumb"><Button className="drawer-button" size="icon" variant="ghost" aria-label="Open navigation"
+          aria-controls="mobile-sidebar" aria-expanded={drawer} onClick={()=>setDrawer(true)}><Menu size={23}/></Button>
+          <Button className="sidebar-toggle" size="icon" variant="ghost" aria-label={sidebarAction} title={sidebarAction}
+            aria-controls="desktop-sidebar" aria-expanded={!sidebarCollapsed} onClick={toggleSidebar}>
+            {sidebarCollapsed ? <PanelLeftOpen size={20} aria-hidden="true"/> : <PanelLeftClose size={20} aria-hidden="true"/>}
+          </Button>
           <span>Workspace</span><i>/</i><strong>{section}</strong></div>
         <div className="topbar-actions">
           <span className="topbar-clock"><span/>{now().toFormat('MMM d, yyyy')} · PHT</span>
           <ThemeToggle/>
-          <div ref={notificationArea}>
+          <div ref={notificationArea} onBlur={event=>{
+            if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) {
+              setOpenPanel(current=>current==='notifications' ? null : current)
+            }
+          }}>
             <Button size="icon" variant="ghost" className="notification-link"
               aria-label={count ? 'Notifications, '+count+' unread' : 'Notifications'}
               aria-expanded={notificationsOpen} aria-controls={notificationsOpen ? 'notification-popover' : undefined}
@@ -240,20 +267,26 @@ function Shell({user,children}:{user:Profile;children:ReactNode}) {
             {notificationsOpen && <section className="notification-popover" id="notification-popover" aria-labelledby="notification-popover-title">
               <header className="notification-popover-heading">
                 <h2 id="notification-popover-title">Notifications</h2>
-                {count>0 && <Button size="small" variant="ghost" onClick={()=>markRead.mutate()} disabled={markRead.isPending}>Mark all as read</Button>}
+                <Button size="small" variant="ghost" aria-disabled={markRead.isPending || !count}
+                  onClick={()=>{if (count && !markRead.isPending) markRead.mutate()}}>Mark all as read</Button>
               </header>
-              <ErrorText issue={alerts.error || markRead.error}/>
+              <ErrorText issue={alerts.error || unread.error || markRead.error}/>
               <div className="notification-popover-feed">
                 <NotificationList items={alerts.data} loading={alerts.isPending} onOpen={()=>setOpenPanel(null)}/>
               </div>
               <Link className="notification-popover-footer" to="/notifications" onClick={()=>setOpenPanel(null)}>View all notifications <ArrowRight size={15}/></Link>
             </section>}
           </div>
-          <div className="account-shortcuts" ref={shortcuts}>
-            <button type="button" className="account-toggle" aria-label="Account menu" aria-expanded={accountOpen} onClick={()=>setOpenPanel(accountOpen ? null : 'account')}><Avatar name={user.full_name}/><ChevronDown size={15}/></button>
-            {accountOpen && <div className="account-menu"><strong>{user.full_name}</strong><small>@{user.username}</small>
+          <div className="account-shortcuts" ref={shortcuts} onBlur={event=>{
+            if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) {
+              setOpenPanel(current=>current==='account' ? null : current)
+            }
+          }}>
+            <button type="button" className="account-toggle" aria-label="Account menu" aria-expanded={accountOpen}
+              aria-controls={accountOpen ? 'account-shortcuts-panel' : undefined} onClick={()=>setOpenPanel(accountOpen ? null : 'account')}><Avatar name={user.full_name}/><ChevronDown size={15}/></button>
+            {accountOpen && <section className="account-menu" id="account-shortcuts-panel" aria-label="Account shortcuts"><strong>{user.full_name}</strong><small>@{user.username}</small>
               <Link to="/settings" onClick={()=>setOpenPanel(null)}><SettingsIcon size={16}/> Settings</Link>
-              <button type="button" onClick={()=>void db.auth.signOut({scope:'local'})}><LogOut size={16}/> Sign out</button></div>}
+              <button type="button" onClick={()=>void db.auth.signOut({scope:'local'})}><LogOut size={16}/> Sign out</button></section>}
           </div>
         </div>
       </header>

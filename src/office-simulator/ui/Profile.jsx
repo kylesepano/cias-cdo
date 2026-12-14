@@ -85,7 +85,7 @@ function StatusNote({ note, save }) {
   </form>
 }
 
-export function Profile({ person, live, activity, desks, follow, onFollow, close, save, setStatus, saveNote, canEdit }) {
+export function Profile({ person, live, activity, desks, follow, onFollow, close, save, setStatus, saveNote, canEdit, employeeDetails }) {
   const [editing, setEditing] = useState(false)
   const statusId = useId()
   const desk = workstations.find(item => item.id === person.desk)
@@ -102,6 +102,7 @@ export function Profile({ person, live, activity, desks, follow, onFollow, close
         setEditing(false)
         return true
       }} close={() => setEditing(false)} /> : <>
+        {employeeDetails}
         {canEdit && <div className="status-setting">
           <label htmlFor={statusId}>Set status</label>
           <select id={statusId} value={person.status ?? 'automatic'} onChange={event => setStatus(event.target.value)}>
@@ -126,7 +127,7 @@ export function Profile({ person, live, activity, desks, follow, onFollow, close
   </>
 }
 
-export function TeamRow({ person, activity, open, startDrag, toggleLeave }) {
+export function TeamRow({ person, activity, open, locate, startDrag, toggleLeave }) {
   return <li className="team-item"><button className="team-row" onClick={open} onPointerDown={event => {
     if (event.pointerType !== 'touch' || event.target.closest('.drag-handle')) startDrag?.(event, person.id)
   }}>
@@ -137,6 +138,8 @@ export function TeamRow({ person, activity, open, startDrag, toggleLeave }) {
     <Activity activity={activity} withLabel={false} />
     {startDrag && <span className="drag-handle" title="Drag to assign a workstation"><GripVertical size={15} aria-hidden="true" /></span>}
   </button>
+    <button type="button" className="icon-button team-locate" aria-label={'Locate ' + person.name}
+      title={'Locate ' + person.name} onClick={locate}><Crosshair size={16} aria-hidden="true" /></button>
     {toggleLeave && <button type="button" className="leave-toggle" aria-label={'Toggle leave for ' + person.name} aria-pressed={Boolean(person.onLeave)}
       title={person.onLeave ? 'Clear leave' : 'Mark on leave'} onClick={toggleLeave}>
       <CalendarOff size={13} aria-hidden="true" /><span>{person.onLeave ? 'On leave' : 'Leave'}</span>

@@ -80,6 +80,10 @@ Deno.serve(async (request) => {
     if (actor.must_change_password) return respond(403, { error: 'Change your temporary password to continue.' })
     const superadmin = actor.system_role === 'superadmin'
     const directoryEditor = superadmin || actor.system_role === 'admin' || actor.capabilities.includes('directory:edit')
+    if (body.action === 'health') {
+      if (!superadmin) return respond(403, { error: 'Permission denied.' })
+      return respond(200, { checked_at: new Date().toISOString() })
+    }
     if (body.action === 'list') {
       if (!superadmin) return respond(403, { error: 'Permission denied.' })
       const result = await admin.from('profiles').select('id,username,full_name,designation,system_role,admin_slot,capabilities,active,must_change_password').order('full_name')

@@ -7,6 +7,7 @@ export interface EventRow {
   id:string; title:string; description:string; location:string; meeting_url:string|null; category_id:string
   starts_at:string; ends_at:string|null; all_day:boolean; timezone:string; rrule:string|null
   visibility:string; engagement_id:string|null; owner_id:string|null; managed_leave:boolean
+  attendance_required?:boolean; attendance_instructions?:string
 }
 export interface ExceptionRow {
   event_id:string; occurrence_at:string; cancelled:boolean; title:string|null; starts_at:string|null; ends_at:string|null

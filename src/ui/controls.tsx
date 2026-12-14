@@ -3,7 +3,8 @@ import { cva, type VariantProps } from 'class-variance-authority'
 import { clsx, type ClassValue } from 'clsx'
 import { twMerge } from 'tailwind-merge'
 import { X, Inbox, LoaderCircle, type LucideIcon } from 'lucide-react'
-import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
+import { useId, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
+import { useWorkflowSettings, workflowName } from '../workflows'
 import { failure, initials, statusNames, type Person } from '../data'
 
 export const cn = (...input: ClassValue[]) => twMerge(clsx(input))
@@ -48,14 +49,27 @@ export function Busy() { return <div className="loading" role="status"><LoaderCi
 export function Field({label,children,wide=false}:{label:string;children:ReactNode;wide?:boolean}) {
   return <label className={cn('field',wide && 'wide')}><span>{label}</span>{children}</label>
 }
-export function Status({status}:{status:string}) {
+export function Status({status,task=false}:{status:string;task?:boolean}) {
+  if (task) return <TaskStatus status={status}/>
   return <span className={cn('badge',status)}>{statusNames[status] || status}</span>
+}
+function TaskStatus({status}:{status:string}) {
+  const workflow=useWorkflowSettings()
+  return <span className={cn('badge',status)}>{workflowName('task',status,workflow.data)}</span>
 }
 export function Dialog({title,children,close}:{title:string;children:ReactNode;close:() => void}) {
   const ref = useRef<HTMLDialogElement>(null)
   const id = useId()
-  useEffect(() => { const element = ref.current; element?.showModal(); return () => element?.close() },[])
-  return <dialog ref={ref} className="dialog" aria-labelledby={id} onCancel={close}
+  useLayoutEffect(() => {
+    const element = ref.current
+    const opener = document.activeElement
+    element?.showModal()
+    return () => {
+      element?.close()
+      if (opener instanceof HTMLElement && opener.isConnected && document.activeElement===document.body) opener.focus()
+    }
+  },[])
+  return <dialog ref={ref} className="dialog" aria-labelledby={id} onCancel={event=>{event.preventDefault();close()}}
     onClick={event => { if (event.target === event.currentTarget) close() }}>
     <div className="dialog-inner"><div className="dialog-head"><h2 id={id}>{title}</h2><Button size="icon" variant="ghost" aria-label="Close" onClick={close}><X size={19} /></Button></div>{children}</div>
   </dialog>

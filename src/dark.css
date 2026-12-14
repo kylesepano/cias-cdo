@@ -78,7 +78,9 @@
   .table-wrap tbody tr:nth-child(even),.chat-search,.chat-list { background: var(--night-sunken); border-color: var(--line); }
   .segmented,.leave-tabs,.event-list-head,.table-wrap th,.kanban-column { background: var(--night-panel); color: var(--ink); }
   .segmented button { color: var(--muted); }
-  .segmented [aria-pressed=true],.segmented [aria-pressed=true]:hover,.calendar-date-number.selected {
+  .audit-workspace-tabs > a:hover { background: var(--night-hover); }
+  .segmented [aria-pressed=true],.segmented [aria-pressed=true]:hover,.calendar-date-number.selected,
+  .audit-workspace-tabs > a[aria-current="page"] {
     background: var(--teal);
     color: var(--night-accent-text);
   }

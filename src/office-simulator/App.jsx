@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react'
 import {
   Activity as ActivityIcon, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Box, Clock3, Focus, Layers3, Minus, Mouse, PanelRight, Pause, Play, Plus, RotateCcw,
-  Lock, PencilRuler, ScanLine, Settings2, UserRoundPlus, Users, X,
+  Info, Lock, Maximize, Minimize, PencilRuler, ScanLine, Search, Settings2, UserRoundPlus, Users, X,
 } from 'lucide-react'
 import { Dialog } from '../ui/controls'
 import { useTheme } from '../theme'
@@ -17,17 +17,19 @@ import { AddEmployee, Profile, TeamRow } from './ui/Profile.jsx'
 import { useEmployeeDrag } from './ui/useEmployeeDrag.js'
 import { OfficeEditor } from './ui/OfficeEditor.jsx'
 import { useOfficeEditor } from './ui/useOfficeEditor.js'
+import { StatusLegend } from './ui/StatusLegend.jsx'
 
 const panKeys = {
   ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1],
 }
+const graphicsPreferenceKey = 'cias.office.low-graphics'
 
 function IconButton({ title, onClick, children, pressed, className = '', shortcut, disabled }) {
   return <button className={'icon-button ' + className} title={title} aria-label={title} aria-pressed={pressed}
     aria-keyshortcuts={shortcut} onClick={onClick} disabled={disabled}>{children}</button>
 }
 
-function App({ data, canEdit, saveShared, approvedLeave, attendance, attendanceReady, initialPreviewTime, linkedEmployee, controls, settingsTitle }) {
+function App({ data, canEdit, saveShared, approvedLeave, attendance, attendanceReady, initialPreviewTime, linkedEmployee, controls, settingsTitle, employeeDetails, employeeDirectory }) {
   const { theme } = useTheme()
   const darkMode = theme === 'dark'
   const [startingOffice] = useState(() => restoreOffice(data))
@@ -36,6 +38,7 @@ function App({ data, canEdit, saveShared, approvedLeave, attendance, attendanceR
   const [defaultDesign, setDefaultDesign] = useState(startingOffice.defaultDesign)
   const rootRef = useRef(null)
   const viewportRef = useRef(null)
+  const legendButtonRef = useRef(null)
   const picker = useRef(null)
   const simulationRef = useRef(null)
   if (!simulationRef.current) simulationRef.current = new OfficeSimulation(staff, officeState)
@@ -65,8 +68,22 @@ function App({ data, canEdit, saveShared, approvedLeave, attendance, attendanceR
   const [panelSpace, setPanelSpace] = useState({ narrow: true, tall: false })
   const [sidebarPreference, setSidebar] = useState(null)
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [legendOpen, setLegendOpen] = useState(false)
+  const [fullscreen, setFullscreen] = useState(false)
+  const [fullscreenError, setFullscreenError] = useState(false)
+  const [lowGraphics, setLowGraphics] = useState(() => {
+    try { return window.localStorage.getItem(graphicsPreferenceKey) === 'true' }
+    catch { return false }
+  })
+  const changeGraphics = enabled => {
+    setLowGraphics(enabled)
+    try { window.localStorage.setItem(graphicsPreferenceKey, String(enabled)) }
+    catch { /* The setting still applies for this visit. */ }
+  }
   const sidebar = sidebarPreference ?? (!panelSpace.narrow || panelSpace.tall)
   const [tab, setTab] = useState('team')
+  const [teamSearch, setTeamSearch] = useState('')
+  const [locating, setLocating] = useState(null)
   const [names, setNames] = useState(true)
   const [indicators, setIndicators] = useState(true)
   const [command, setCommand] = useState(null)
@@ -101,7 +118,7 @@ function App({ data, canEdit, saveShared, approvedLeave, attendance, attendanceR
   useLayoutEffect(() => {
     const root = rootRef.current
     const update = () => {
-      const narrow = root.parentElement.clientWidth <= 700
+      const narrow = root.clientWidth <= 700
       const tall = root.clientHeight >= 620
       setPanelSpace(previous => previous.narrow === narrow && previous.tall === tall ? previous : { narrow, tall })
     }
@@ -111,8 +128,29 @@ function App({ data, canEdit, saveShared, approvedLeave, attendance, attendanceR
     return () => observer.disconnect()
   }, [])
 
+  useEffect(() => {
+    const syncFullscreen = () => {
+      setFullscreen(document.fullscreenElement === rootRef.current)
+      setFullscreenError(false)
+    }
+    document.addEventListener('fullscreenchange', syncFullscreen)
+    return () => document.removeEventListener('fullscreenchange', syncFullscreen)
+  }, [])
+
+  async function toggleFullscreen() {
+    const root = rootRef.current
+    if (!root) return
+    try {
+      if (document.fullscreenElement === root) await document.exitFullscreen()
+      else await root.requestFullscreen()
+    } catch {
+      setFullscreenError(true)
+    }
+  }
+
   const toggleFollow = () => {
     const next = follow ? null : chosen.id
+    setLocating(null)
     setFollow(next)
     if (next && panelSpace.narrow) {
       setSidebar(false)
@@ -120,28 +158,53 @@ function App({ data, canEdit, saveShared, approvedLeave, attendance, attendanceR
     }
   }
 
-  const closeSelection = () => { setSelection(null); setFollow(null) }
+  const closeSelection = () => { setSelection(null); setFollow(null); setLocating(null) }
   const selectPerson = useCallback(id => {
     setNewDraft(null)
     setSelection({ kind: 'person', id })
     setSidebar(true)
     setTab('team')
     setFollow(previous => previous === id ? previous : null)
+    setLocating(null)
   }, [])
+  const locatePerson = person => {
+    const avatar = simulation.people.find(entry => entry.id === person.id)
+    const desk = workstations.find(entry => entry.id === person.desk)
+    const position = avatar?.visible ? [avatar.x, .6, avatar.z] : desk && [desk.x, .9, desk.z]
+    selectPerson(person.id)
+    if (!position) return
+    setFollow(null)
+    setCommand({ type: 'locate', position })
+    setLocating({ name: person.name, desk: avatar?.visible ? null : desk })
+  }
+  const words = teamSearch.trim().toLocaleLowerCase().split(/\s+/)
+  const visibleStaff = staff.filter(person => {
+    const linked = employeeDirectory?.get(person.employeeId)
+    const text = [person.name, person.role, linked?.full_name, linked?.designation].join(' ').toLocaleLowerCase()
+    return words.every(word => text.includes(word))
+  })
   const linkedAvatar = staff.find(person => person.employeeId === linkedEmployee)?.id
   useEffect(() => {
     if (linkedAvatar) selectPerson(linkedAvatar)
   }, [linkedAvatar, selectPerson])
   const selectObject = useCallback(object => {
+    const deskId = object.id?.replace(/-chair$/, '')
+    const person = employeeDetails && staff.find(candidate => candidate.employeeId && candidate.desk === deskId)
+    if (person) {
+      selectPerson(person.id)
+      return
+    }
     setSelection({ kind: 'object', ...object })
     setFollow(null)
-  }, [])
+    setLocating(null)
+  }, [employeeDetails,selectPerson,staff])
   const jump = type => {
-    if (type === 'reset' || type === 'center') setFollow(null)
+    if (type === 'reset' || type === 'center') { setFollow(null); setLocating(null) }
     setCommand({ type })
   }
   const pan = (x, y) => {
     setFollow(null)
+    setLocating(null)
     setCommand({ type: 'pan', x, y })
   }
   const cameraKeydown = event => {
@@ -192,7 +255,7 @@ function App({ data, canEdit, saveShared, approvedLeave, attendance, attendanceR
   }
 
   const simulationKeydown = event => {
-    if (editingOffice || settingsOpen || event.code !== 'Space' || event.repeat ||
+    if (editingOffice || settingsOpen || legendOpen || event.code !== 'Space' || event.repeat ||
         event.target.closest('input, select, textarea, button, summary, [contenteditable]')) return
     event.preventDefault()
     toggleRunning()
@@ -265,6 +328,10 @@ function App({ data, canEdit, saveShared, approvedLeave, attendance, attendanceR
             <Settings2 size={16} aria-hidden="true"/><span>{settingsTitle}</span>
           </button>}
           {canEdit && <button type="button" className="secondary-button edit-office-button" onClick={beginEditor} disabled={editingOffice || Boolean(meeting)} aria-label="Edit office"><PencilRuler size={16} /><span>Edit office</span></button>}
+          {document.fullscreenEnabled && <IconButton title={fullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
+            onClick={toggleFullscreen} pressed={fullscreen}>
+            {fullscreen ? <Minimize size={18} aria-hidden="true" /> : <Maximize size={18} aria-hidden="true" />}
+          </IconButton>}
           <IconButton title={sidebar ? 'Hide sidebar' : 'Show sidebar'} onClick={() => setSidebar(!sidebar)} pressed={sidebar}
             disabled={editingOffice}><PanelRight size={19} /></IconButton>
         </div>
@@ -272,6 +339,7 @@ function App({ data, canEdit, saveShared, approvedLeave, attendance, attendanceR
     </header>
 
     <div className="app-width office-stage">
+      {fullscreenError && <p className="office-fullscreen-error" role="status">Fullscreen could not be changed in this browser.</p>}
       <div className="office-command-bar">
         <span className="live-pill"><i className={running && attendanceReady && !editingOffice ? 'pulse-dot' : 'pause-dot'} />
           {editingOffice ? 'Editing' : running && attendanceReady ? 'Live' : 'Paused'}</span>
@@ -305,8 +373,8 @@ function App({ data, canEdit, saveShared, approvedLeave, attendance, attendanceR
             onPointerCancel={event => editor.endDrag(event, true)} onLostPointerCapture={event => editor.endDrag(event, true)}
             onClickCapture={editor.onClick}>
             <OfficeScene {...{ simulation, speed, refresh, names, indicators, selection, selectPerson, follow, command,
-              picker, startDrag, dropDesks }}
-              layout={editor.layout} editing={editingOffice} activeItem={editor.activeItem} lightsOff={lightsOff} entranceLocked={entranceLocked} darkMode={darkMode}
+              picker, startDrag, dropDesks }} locatedDesk={locating?.desk}
+              layout={editor.layout} editing={editingOffice} activeItem={editor.activeItem} lightsOff={lightsOff} entranceLocked={entranceLocked} darkMode={darkMode} lowGraphics={lowGraphics}
               selectObject={editingOffice ? editor.pickObject : selectObject} people={staff} running={running && attendanceReady && !editingOffice} />
             <div className="scene-caption"><span><Layers3 size={15} /> {editingOffice ? 'Layout preview' : 'Floor plan'}</span><span className="caption-divider" /><span>{lightsOff ? 'Lights off' : 'Isometric'}</span></div>
             {entranceLocked && <div className="entrance-status"><Lock size={13} aria-hidden="true" /> Entrance locked</div>}
@@ -328,6 +396,8 @@ function App({ data, canEdit, saveShared, approvedLeave, attendance, attendanceR
             {inspect && <div className="object-card"><span className="clock-icon"><ScanLine size={18} /></span><div><strong>{inspect.title}</strong><p>{inspect.id === 'entry' ? entranceLocked ? 'Locked while the office is empty' : 'Unlocked while employees are present' : inspect.detail}</p></div>
               <IconButton title="Close object details" onClick={closeSelection}><X size={16} /></IconButton></div>}
             {follow && !inspect && <div className="follow-state"><Focus size={15} /> Following {chosen?.name}</div>}
+            {locating && !follow && !editingOffice && <div className="follow-state" role="status"><Focus size={15} />
+              {locating.desk ? locating.name + ' · ' + locating.desk.name : 'Located ' + locating.name}</div>}
             {(notice || dragged) && <div className={'assignment-notice' + (notice?.error ? ' assignment-error' : '')} role="status">
               {dragged ? (dropDesks.length ? 'Drop on a highlighted workstation.' : 'All other workstations are occupied.') : notice.text}
               {!dragged && <IconButton title="Dismiss assignment message" onClick={() => setNotice('')}><X size={15} /></IconButton>}
@@ -350,6 +420,8 @@ function App({ data, canEdit, saveShared, approvedLeave, attendance, attendanceR
             <div className="display-controls">
               <button className="display-button" aria-label="Name labels" title="Toggle name labels" aria-pressed={names} onClick={() => setNames(value => !value)}><span className="name-icon">Aa</span><span>Names</span></button>
               <button className="display-button" aria-label="Activity indicators" title="Toggle activity indicators" aria-pressed={indicators} onClick={() => setIndicators(value => !value)}><ActivityIcon size={16} /><span>Activity</span></button>
+              <button ref={legendButtonRef} type="button" className="display-button" aria-label="Employee status legend" aria-haspopup="dialog"
+                title="Employee status legend" onClick={() => setLegendOpen(true)}><Info size={16} aria-hidden="true" /><span>Legend</span></button>
             </div>
           </div>
         </section>
@@ -363,7 +435,8 @@ function App({ data, canEdit, saveShared, approvedLeave, attendance, attendanceR
             desks={workstations.filter(desk => simulation.deskAvailable(desk.id, chosen.id))} save={save} canEdit={canEdit}
             setStatus={status => saveWithNotice({ ...chosen, status })}
             saveNote={note => saveWithNotice({ ...chosen, note })}
-            close={closeSelection} follow={follow === chosen.id} onFollow={toggleFollow} /> : <>
+            close={closeSelection} follow={follow === chosen.id} onFollow={toggleFollow}
+            employeeDetails={chosen.employeeId && employeeDetails?.(chosen.employeeId)} /> : <>
             <div className="side-heading">
               <span className="side-heading-icon"><Users size={19} /></span>
               <div><h2>Office team</h2><p>{staff.length} employees</p></div>
@@ -374,21 +447,37 @@ function App({ data, canEdit, saveShared, approvedLeave, attendance, attendanceR
               <button className={tab === 'log' ? 'tab-active' : ''} aria-pressed={tab === 'log'} onClick={() => setTab('log')}><ActivityIcon size={15} /> Activity log</button>
             </div>
             {tab === 'team' ? <>
+              <label className="team-search"><Search size={16} aria-hidden="true"/>
+                <input type="search" aria-label="Search office team" placeholder="Search name or role"
+                  value={teamSearch} onChange={event => setTeamSearch(event.target.value)} />
+              </label>
               {canEdit && <div className="roster-actions">
                 <p>{openDesks.length ? 'Drag a person to an open cubicle.' : 'All workstations are assigned.'}</p>
                 <button className="secondary-button" disabled={!openDesks.length} onClick={beginAdd}><UserRoundPlus size={15} /> Add employee</button>
               </div>}
-              <ul className="list-scroll roster">{staff.map((person, index) => <TeamRow key={person.id} person={person}
-                activity={simulation.displayActivity(simulation.people[index])} startDrag={startDrag} open={() => selectPerson(person.id)}
-                toggleLeave={canEdit && !person.employeeId ? () => saveWithNotice({ ...person, onLeave: !person.onLeave }) : undefined} />)}</ul>
+              <ul className="list-scroll roster">{visibleStaff.map(person => <TeamRow key={person.id} person={person}
+                activity={simulation.displayActivity(simulation.people.find(entry => entry.id === person.id))} startDrag={startDrag}
+                open={() => selectPerson(person.id)} locate={() => locatePerson(person)}
+                toggleLeave={canEdit && !person.employeeId ? () => saveWithNotice({ ...person, onLeave: !person.onLeave }) : undefined} />)}
+                {!visibleStaff.length && <li className="empty-events">{teamSearch.trim() ? 'No matching employees.' : 'No employees in the office directory.'}</li>}
+              </ul>
             </>
               : <ul className="list-scroll event-list">{simulation.log.length ? simulation.log.map(event => <EventRow key={event.id} event={event} staff={staff} />) : <li className="empty-events">Activity appears as employees arrive.</li>}</ul>}
           </>}
         </aside>}
       </div>
     </div>
+    {legendOpen && <StatusLegend close={() => {
+      setLegendOpen(false)
+      requestAnimationFrame(() => legendButtonRef.current?.focus({ preventScroll: true }))
+    }} />}
     {settingsOpen && <Dialog title={settingsTitle} close={() => setSettingsOpen(false)}>
       {controls(() => setSettingsOpen(false))}
+      <div className="office-graphics-setting">
+        <label className="check"><input type="checkbox" checked={lowGraphics} onChange={event => changeGraphics(event.target.checked)}
+          aria-describedby="office-graphics-description" /> Low graphics</label>
+        <p id="office-graphics-description">Reduces rendering resolution and turns off shadows on this browser.</p>
+      </div>
       <div className="office-hours"><Clock3 size={15} aria-hidden="true" />
         <span>Work hours {formatTime(day.workStart)}–{formatTime(day.workEnd)}</span>
         <span>Lunch {formatTime(day.lunchStart)}–{formatTime(day.lunchEnd)}</span>

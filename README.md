@@ -35,15 +35,15 @@ try {
 
 The roster can sign in immediately. Staff can change their password from **Settings → Account security**.
 
-| Office assignment | System role and capabilities |
-| --- | --- |
-| Superadmin | One active account. Manages accounts and audited settings. Private workspace access still requires membership. |
-| Supervising Administrative Officer | Admin slot 1, with leave review. |
-| Administrative Officer | Admin slot 2, with leave review. |
-| CIAS Head | Employee with engagement and task creation, task review, leave review, and reports. |
-| Lead Auditor | Employee with engagement and task creation and task review. |
-| Administrative Staff | Employee with calendar and notice management, directory name updates, and reports. |
-| Auditor | Employee with access to assigned work and shared office features. |
+| Office assignment                  | System role and capabilities                                                                                   |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Superadmin                         | One active account. Manages accounts and audited settings. Private workspace access still requires membership. |
+| Supervising Administrative Officer | Admin slot 1, with leave review.                                                                               |
+| Administrative Officer             | Admin slot 2, with leave review.                                                                               |
+| CIAS Head                          | Employee with engagement and task creation, task review, leave review, and reports.                            |
+| Lead Auditor                       | Employee with engagement and task creation and task review.                                                    |
+| Administrative Staff               | Employee with calendar and notice management, directory name updates, and reports.                             |
+| Auditor                            | Employee with access to assigned work and shared office features.                                              |
 
 Sign-in uses normalized lowercase usernames in the app and confirmed username-based identities under the reserved `identity.cias.invalid` domain in Supabase. Protected modules require an active profile, a current Auth session, and completion of any required password change. The Admin and Superadmin limits are database-enforced. The Superadmin can provision, deactivate, reactivate, reset passwords, and revoke sessions under Administration. Account recovery is staff-assisted.
 
@@ -81,17 +81,38 @@ Signed-in active staff can view the shared floor plan. Staff with calendar manag
 npm test
 npm run test:simulator
 npm run build
+
 npm run test:api
 npm run test:browser
+npm run test:routes
+npm run test:leave:cancellation
+npm run test:project:reports
+npm run test:announcements
+npm run test:audit:workflow
+npm run test:messages:responsive
 npm run test:simulator:browser
 npm run test:reports
 ```
 
 The API tests require a running local stack and a fresh build. They create temporary fixture accounts, test live Auth, RLS, leave, task review and message delivery, and clean up afterward. The browser test requires the running Vite server and Microsoft Edge. Set `CIAS_BROWSER_CHANNEL=chrome` to use Chrome. Optional `CIAS_TEST_SCREENSHOTS` points to a folder for desktop and mobile screenshots using a dummy account.
 
+The route checks require the local app and local Supabase stack with an active Admin and Superadmin. They use temporary sign-in sessions and remove the temporary employee accounts and project after the run.
+
+The leave cancellation check requires a local Supervising Administrative Officer with leave approval access and an active Vacation Leave type. It uses live leave and calendar data and supplies an isolated avatar fixture to the browser.
+
+The project report check uses temporary manager, assignee and reviewer accounts against the local app and Supabase. It creates and reviews a project activity through the app, then verifies the assignee's saved accomplishment draft.
+
+The announcement check uses temporary publisher, recipient and excluded employee accounts. It verifies targeted publication, notification and dashboard links, acknowledgment, and the publisher's summary against local Supabase.
+
+The standalone audit check uses temporary lead, member and nonmember accounts. It creates an engagement, assigns and reviews a task, and checks milestone links and access in the browser against local Supabase.
+
+The responsive Messages check uses two temporary accounts to verify navigation, sending, searching and conversation actions at 320 px and desktop widths against local Supabase.
+
 The report browser test saves and reopens a private draft and verifies the two Word downloads. Set `CIAS_REPORT_QA_DIR` to retain the generated test documents in a chosen folder.
 
 The simulator browser test requires a local stack with an empty shared office and a running CIAS app. It imports a temporary office through the UI, uses temporary accounts to check access, and removes its fixtures afterward.
+
+Run `npm run test:production` against the running local Supabase stack with the accounts function available and active local Admin and Superadmin accounts. It type-checks, builds into a temporary directory with local Supabase settings, and serves the build on a temporary loopback port. The browser checks cover direct routes and permissions, sign-in and session restoration, the Office Simulator, and both Word exports. The command closes its preview server and removes the temporary build after the checks finish.
 
 `npm run qa:office` exercises the local roster in Edge using forms, menus, and other browser controls. Set `CIAS_QA_PASSWORD` for the test roster. It leaves clearly labeled synthetic data in the two previous full months. `CIAS_QA_PHASE` can select individual checks, such as `calendar,reports`. Verified Word downloads go to the temporary output folder printed after the run.
 
@@ -119,10 +140,22 @@ For a fresh hosted deployment, provision the private staff roster using the inst
 
 In Vercel, select Vite, set the build command to `npm run build`, and use `dist` as the output directory. Set `VITE_SUPABASE_URL` and either `VITE_SUPABASE_PUBLISHABLE_KEY` or `VITE_SUPABASE_ANON_KEY` to the existing CIAS project. The included `vercel.json` enables direct links to workspace pages. Deploy, then verify sign-in and open `/office-simulator`, `/messages`, and `/tasks` directly in a new tab. [Vite on Vercel](https://vercel.com/docs/frameworks/frontend/vite)
 
+### Verify a Vercel staging preview
+
+Use a preview connected to a separate staging Supabase project with the CIAS migrations applied, the `accounts` function available, and a dedicated ordinary staff test account. Configure these environment variables in the shell running the check:
+
+| Variable | Value |
+| --- | --- |
+| `CIAS_STAGING_APP_URL` | Origin of the approved Vercel preview |
+| `CIAS_STAGING_SUPABASE_URL` | Origin of the Supabase project configured for that preview |
+| `CIAS_STAGING_USERNAME` | Dedicated staging staff username |
+| `CIAS_STAGING_PASSWORD` | Dedicated staging staff password, supplied through a local secret store or masked prompt |
+
+Run `npm run test:staging`. The browser permits requests to the two configured origins. It signs in through the app and checks the Simulator deep link and refresh, then downloads and reads both Word files without saving a report. If Vercel asks for preview access before serving the app, use an approved browser session to perform the same checks manually.
+
 ## Operations before an office pilot
 
 - Obtain the LGU IT and privacy approvals required by the specification. Complete the office privacy impact assessment and agree on hosting, access, records retention, incident response, and who can restore or export data. Keep audit evidence and confidential personnel records outside the prototype pending approval.
 - Record the owners and review dates for Supabase and Cloudflare plans, quotas, and monitoring. Review provider terms and the plan’s backup and uptime coverage before relying on the service. [Supabase production checklist](https://supabase.com/docs/guides/deployment/going-into-prod)
 - Set an approved backup cadence and recovery objectives. Export PostgreSQL data with the supported Supabase database dump workflow over a trusted connection. Encrypt the backup with an office-controlled key, store it in approved off-site storage, and record the date and checksum. Test restoration to an isolated project, including Auth identities, profile roles, RLS, Realtime, cron, and private bucket configuration. Document the restore time and verify that restored sessions cannot be reused. Plan separate private object backups if attachments are later enabled. [Supabase database backup guidance](https://supabase.com/docs/guides/platform/backups)
 - Periodically verify the Superadmin recovery procedure and revoke sessions promptly after access changes or a suspected incident. Review audit logs, failed-login rates, cron execution, database use, and Realtime and Edge Function limits.
-

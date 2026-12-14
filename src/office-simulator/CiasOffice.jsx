@@ -9,6 +9,7 @@ import Simulator from './App.jsx'
 import { linkExactMatches, readOfficeExport, starterOffice } from './data/ciasOffice.js'
 import { day as simulationDay } from './data/employees.js'
 import Overtime from './ui/Overtime.jsx'
+import LinkedEmployeeDetails from './ui/LinkedEmployeeDetails'
 import './styles.css'
 
 const officeKey = ['office-simulator']
@@ -62,6 +63,7 @@ export default function CiasOffice({ user }) {
     refetchOnWindowFocus: false, refetchOnReconnect: false, refetchOnMount: 'always',
   })
   const directory = useDirectory()
+  const employeeDirectory = useMemo(() => new Map(directory.data?.map(record => [record.id, record])), [directory.data])
   const [selectedDate, setSelectedDate] = useState('')
   const [today, setToday] = useState(() => now().toISODate())
   useEffect(() => {
@@ -187,7 +189,7 @@ export default function CiasOffice({ user }) {
       {linkedEmployee && !shared.data.staff.some(person => person.employeeId === linkedEmployee) &&
         <span role="status">This employee has no linked avatar.</span>}
       <label className="office-date">Attendance date <input type="date" value={officeDate}
-        onChange={event => setSelectedDate(event.target.value)} /></label>
+        onChange={event => setSelectedDate(day(event.target.value).isValid ? event.target.value : '')} /></label>
       {attendanceReady && holiday && <span className="office-holiday">Holiday · {holidayNames.join(', ')}</span>}
       {!attendanceReady && !attendanceError && <span role="status">Loading attendance…</span>}
       {attendanceReady && directory.data && <Overtime key={officeDate + holiday} date={officeDate} holiday={holiday}
@@ -218,6 +220,9 @@ export default function CiasOffice({ user }) {
     <Simulator key={instance} data={shared?.data ?? starterOffice} canEdit={canManage && Boolean(shared)}
       saveShared={save} approvedLeave={leave.data} attendance={shared && attendanceReady ? attendance : null}
       attendanceReady={!shared || attendanceReady} initialPreviewTime={now().toFormat('HH:mm')}
-      linkedEmployee={linkedEmployee} controls={controls} settingsTitle={shared ? 'Office settings' : 'Set up office'} />
+      linkedEmployee={linkedEmployee} controls={controls} settingsTitle={shared ? 'Office settings' : 'Set up office'}
+      employeeDirectory={employeeDirectory}
+      employeeDetails={employeeId => <LinkedEmployeeDetails employeeId={employeeId} viewerId={user.id} date={officeDate}
+        person={directory.data?.find(record => record.id === employeeId)} loading={directory.isPending} />} />
   </div>
 }

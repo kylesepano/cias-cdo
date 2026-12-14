@@ -1,13 +1,8 @@
 import { useMemo } from 'react'
 import { useFrame } from '@react-three/fiber'
-import { BriefcaseBusiness, CalendarOff, Coffee, Droplet, Footprints, Laptop, MessageCircle, Printer, Utensils } from 'lucide-react'
 import { Vector3 } from 'three'
 import { activities } from '../sim/engine.js'
-
-const iconMap = {
-  walk: Footprints, work: Laptop, coffee: Coffee, print: Printer, chat: MessageCircle,
-  field: BriefcaseBusiness, leave: CalendarOff, lunch: Utensils, water: Droplet,
-}
+import { activityIcons, sceneActivityIcons } from '../ui/activityIcons.js'
 
 export function LabelProjector({ nodes, simulation, selection }) {
   const point = useMemo(() => new Vector3(), [])
@@ -54,7 +49,7 @@ export function CharacterLabels({ nodes, people, simulation, names, indicators, 
   return <div className="character-labels">
     {people.map((config, index) => {
       const { icon, tone, label } = activities[simulation.displayActivity(simulation.people[index])]
-      const Icon = iconMap[icon]
+      const Icon = sceneActivityIcons.has(icon) ? activityIcons[icon] : null
       const showIdentity = names || (indicators && Icon)
       if (!showIdentity && !config.note) return null
       const selected = selection?.kind === 'person' && selection.id === config.id

@@ -36,12 +36,17 @@ function Driver({ simulation, running, speed, refresh }) {
 function ViewControls({ follow, simulation, command }) {
   const controls = useRef()
   const lastCommand = useRef(null)
+  const previousFit = useRef(null)
   const camera = useThree(state => state.camera)
   const size = useThree(state => state.size)
   const offset = useMemo(() => new Vector3(), [])
   const destination = useMemo(() => new Vector3(), [])
   useEffect(() => {
-    camera.zoom = homeZoom(size)
+    const fit = homeZoom(size)
+    if (fit <= 0) return
+    const previous = previousFit.current
+    camera.zoom = previous?.camera === camera ? Math.max(7, Math.min(76, camera.zoom * fit / previous.zoom)) : fit
+    previousFit.current = { camera, zoom: fit }
     camera.updateProjectionMatrix()
   }, [camera, size])
   useEffect(() => {
@@ -64,6 +69,11 @@ function ViewControls({ follow, simulation, command }) {
         camera.position.add(offset)
         orbit.target.copy(center)
         break
+      case 'locate':
+        destination.fromArray(command.position)
+        camera.position.add(offset.subVectors(destination, orbit.target))
+        orbit.target.copy(destination)
+        break
       case 'pan': {
         const step = Math.min(72, size.height * .13) / camera.zoom
         camera.updateMatrixWorld()
@@ -79,7 +89,7 @@ function ViewControls({ follow, simulation, command }) {
         break
     }
     orbit.update()
-  }, [camera, command, offset, size])
+  }, [camera, command, destination, offset, size])
   useFrame((_, dt) => {
     if (!follow || !controls.current) return
     const person = simulation.people.find(item => item.id === follow)
@@ -95,7 +105,7 @@ function ViewControls({ follow, simulation, command }) {
 }
 
 export function OfficeScene({ simulation, people, running, speed, refresh, names, indicators, selection,
-  selectPerson, selectObject, follow, command, picker, startDrag, dropDesks, layout, editing, activeItem, lightsOff, entranceLocked, darkMode }) {
+  selectPerson, selectObject, follow, command, picker, startDrag, dropDesks, layout, editing, activeItem, lightsOff, entranceLocked, darkMode, lowGraphics, locatedDesk }) {
   const nodes = useRef({})
   const dropNodes = useRef({})
   const environment = useRef(null)
@@ -103,13 +113,13 @@ export function OfficeScene({ simulation, people, running, speed, refresh, names
   const borrowed = meetingChairs.filter(chair => chair.borrowed && chair.location !== 'stack')
   const stackedChairs = Math.min(6, simulation.layout.workstations.length - borrowed.length)
   return <>
-    <Canvas orthographic camera={cameraConfig} shadows={{ type: 2 }} dpr={[1, 1.5]}
+    <Canvas orthographic camera={cameraConfig} shadows={lowGraphics ? false : { type: 2 }} dpr={lowGraphics ? 0.75 : [1, 1.5]}
       gl={{ antialias: true, powerPreference: 'high-performance' }}
       fallback={<div className="canvas-fallback">WebGL is required to render the office.</div>}>
       <color attach="background" args={[darkMode ? '#23322b' : layout.palette.scene]} />
       <ambientLight intensity={lightsOff ? 0 : darkMode ? .87 : 1.17} />
       <hemisphereLight color={lightsOff ? '#c8d9f5' : '#f6fff0'} groundColor="#8fa99d" intensity={lightsOff ? .4 : darkMode ? 1.22 : 1.5} />
-      <directionalLight position={[-9, 23, 11]} intensity={lightsOff ? 0 : darkMode ? 1.85 : 2.27} color="#fff1d4" castShadow={!lightsOff}
+      <directionalLight position={[-9, 23, 11]} intensity={lightsOff ? 0 : darkMode ? 1.85 : 2.27} color="#fff1d4" castShadow={!lightsOff && !lowGraphics}
         shadow-mapSize={[2048, 2048]} shadow-camera-left={-22} shadow-camera-right={22}
         shadow-camera-top={18} shadow-camera-bottom={-18} shadow-camera-far={60}
         shadow-bias={-.00022} shadow-normalBias={.032} />
@@ -118,6 +128,9 @@ export function OfficeScene({ simulation, people, running, speed, refresh, names
         <shadowMaterial opacity={.18} />
       </mesh>
       <group ref={environment}><StaticEnvironment select={selectObject} {...{ layout, activeItem, entranceLocked, stackedChairs }} /></group>
+      {locatedDesk && !editing && <mesh position={[locatedDesk.x, .015, locatedDesk.z]} rotation={[-Math.PI / 2, 0, 0]}>
+        <ringGeometry args={[.65, .78, 32]} /><meshBasicMaterial color="#66e9a4" depthTest={false} />
+      </mesh>}
       {borrowed.filter(chair => chair.location === 'floor').map(chair =>
         <Chair key={chair.id} at={[chair.position[0], 0, chair.position[1]]} rotation={chair.rotation + Math.PI} />)}
       <Driver {...{ simulation, running, speed, refresh }} />

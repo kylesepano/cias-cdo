@@ -1,0 +1,180 @@
+# Implementation progress
+
+## Current phase
+
+Phase 0 is complete. The first Phase 1 slice is implemented. Phase 8 integrated verification is the current workstream. Phase 1 has additional acceptance criteria.
+
+## Phase 8 delivered
+
+- The leave cancellation browser suite also checks responsive request forms, status filters, and supervisor review controls at 320 px and 1280 px. The request can be filed and its cancellation confirmed at 320 px.
+
+- Responsive project planning coverage verifies opening project cards at 320 px and desktop widths, assigning an activity to two employees on a phone viewport, and opening the saved activity from the timeline at both widths. The timeline has a named keyboard-focusable region and wraps activity and milestone titles.
+
+- The Reports browser suite verifies reporting period controls, Annex A and B editing, draft save and reopen, and both Word downloads at 320 px and desktop widths. The checked controls fit in their cards without horizontal page overflow.
+
+- The responsive Messages browser suite covers mobile Back and conversation selection, desktop side-by-side navigation, sending and receiving messages, search, group management, mute, archive and restore, and preserving the selected conversation on resize. The conversation type selector has an explicit accessible name.
+
+- Calendar event controls expose a button role in Month and List views. Browser checks cover timed and all-day events, visible keyboard focus, Enter and Space, and returning focus to the selected event after Escape on desktop and mobile.
+
+- Header Notifications and Account shortcuts support keyboard opening, Tab navigation, dismissal on focus exit, and Escape focus restoration at desktop and mobile widths. Mark all as read retains focus when unread items reach zero.
+
+- Project activity and review dialogs have keyboard regression coverage for reviewer search, enabled and disabled choices, visible focus, Escape, approval, and focus restoration. The shared modal restores its opener after save or dismissal when focus would otherwise fall back to the page body.
+
+- The standalone audit browser suite verifies engagement creation, eligible reviewers, member task and milestone links, progress after approval, and denial of nonmember access. Audit task assignment now loads the existing server-filtered reviewer list.
+
+- The targeted announcement browser suite verifies recipient delivery, notification read state, dashboard access, acknowledgment persistence, and the publisher’s summary. Excluded staff receive no notification and cannot open the notice.
+
+- The project activity browser suite verifies assignment in My Tasks, a calendar deadline that opens the same task, independent review from the notification, and project progress and monthly draft updates after approval. The draft uses the recorded work date and retains it after saving and reopening.
+
+- The leave cancellation browser suite verifies that approved leave stays on Calendar and in Simulator availability until the Supervising Administrative Officer confirms. Confirmation removes the calendar block, clears the linked employee’s scheduled leave, and returns credit once. A repeated confirmation is rejected.
+
+- The report browser suite verifies that an RSVP alone stays out of the monthly draft, organizer-confirmed recurring attendance enters the draft, and a series edit preserves the verified title and date in the saved draft and Annex B Word download.
+
+- The route authorization browser suite covers signed-out visitors, employees, calendar managers, Admins and Superadmins. It verifies direct navigation, project membership, and Administration controls with live local Supabase authorization.
+
+## Phase 7 delivered
+
+- The desktop workspace sidebar collapses to icons and remembers its state in the browser across tabs and reloads. Links retain accessible names and keyboard navigation. The mobile drawer keeps visible labels and closes when the viewport moves to desktop.
+
+- Personal Settings offers Comfortable and Compact spacing for signed-in workspace pages. Compact reduces vertical spacing in headings, cards, lists and tables while preserving text and control sizes. The browser stores the choice and synchronizes it across tabs. The public calendar, printed reports and simulator retain their dedicated layouts.
+
+- Personal Settings offers Light, Dark, and System theme choices. The selection uses the existing browser preference, stays in sync across tabs, and applies to the public calendar and workspace. The header toggle still switches directly between Light and Dark.
+
+- Personal Settings shows up to 20 recent audited changes affecting the signed-in employee's own account. The list uses Philippine timestamps, displays approved descriptions, and refreshes after the employee signs out other sessions.
+
+- Superadmins can change the office display name and locality shown on the public calendar and sign-in screens. Supabase stores both values, rejects stale edits, and records changes in the activity log.
+
+- Superadmin Administration filters the activity log by persisted record type and inclusive Philippine dates. Older entries load in batches of 30 using the last displayed record ID. The existing log permissions protect both the entries and filter choices.
+
+- Superadmin Administration displays independent live checks for database connectivity and the account service, with Philippine timestamps, manual refresh, and clear failure states.
+
+- Settings lists the employee's current and other sign-in sessions with Philippine timestamps. Employees can revoke one other session or all other sessions. CIAS keeps the current sign-in and records successful revocations in the account audit log.
+
+## Phase 6 delivered
+
+- The simulator toolbar opens an accessible employee status legend. It shows the current simulated activity icons and labels, and explains the date-based scheduled availability shown in linked employee profiles.
+
+- The simulator can enter and exit browser fullscreen. The control reflects the browser's fullscreen state, and the same canvas, camera target, and playback state stay active through the transition.
+
+- The office directory can search avatar names, roles, and linked employee names and designations. Locate opens the employee panel and centers the camera on the visible avatar or assigned workstation.
+
+- Office settings includes a Low graphics switch. It reduces the drawing resolution and disables real-time shadows. The browser remembers the setting, and changing it keeps the current scene and simulation state.
+
+- Linked employee panels open the existing message composer for a colleague and preview up to four visible events or open task deadlines over seven days from the attendance date. Each entry opens its original record.
+
+- Selecting a linked avatar or its assigned workstation opens the simulator profile with the linked employee's directory name, designation, and scheduled availability for the selected date. Links open the employee profile or its schedule for that date.
+
+## Phase 5 delivered
+
+- Accomplishment report assignments and resubmissions notify the current reviewer. Returns and approvals notify the owner. Generic notices link to the specific report and recheck access when opened.
+
+- Reviewers can print the assigned report list with its date and status filters. The print view refreshes permissions through the existing queue query, shows period totals by status, and limits each row to employee, reporting period, and status.
+
+- Reports assigned to me can be filtered by overlapping reporting dates and by status. Counts for Submitted, Under review, and Approved reflect the selected reporting period and use the existing reviewer access rules.
+
+- Reports shows a private workflow timeline for submission, reviewer assignment or reassignment, review start, return, resubmission, and approval. It records names and timestamps with each successful transition. It starts when migration 057 is applied.
+
+- The assigned reviewer can approve the current Under review revision after confirming the action. Reports records the approval date and shows the saved report read-only to its owner and assigned reviewer. Owners can still download both Word annexes.
+
+- Assigned reviewers can return an Under review report with a required private note. Owners can edit and save returned reports, then resubmit their latest saved revision to the same reviewer. While a report is returned, its content and feedback are visible only to its owner. Reports retains the latest revision note.
+
+- Employees can assign or change an eligible reviewer on a submitted report before review starts. Assigned reviewers see their queue and can start review with a revision check. Reports shows the assigned reviewer and Under review status to the owner. Existing submitted reports remain unassigned until routed by their owner.
+
+- Employees can submit their own saved accomplishment report for a reporting period. Submission checks the saved revision, records the timestamp, and locks the saved text. Reports displays Draft or Submitted for each saved period. Both Word downloads remain available. Annex B continues to calculate eligible source records at download time.
+
+## Phase 4 delivered
+
+- Audit workspaces separate Overview, Team, Tasks, Schedule, Milestones, and Activity History into sections with shareable URLs. Overview contains the summary and phase controls. Team contains the roster and workload. Calendar milestone links open the source record on Milestones, and a milestone opened from Schedule returns there when closed.
+
+- Audit engagements show open, due-soon, and overdue assignments by current team member. Expand a member to open their visible tasks. Shared tasks count for each assigned member. Due soon includes today through seven calendar days ahead in Philippine time.
+
+- Audit engagements have a monthly schedule in Philippine time. It shows planned dates, visible task deadlines, milestones, and linked calendar occurrences. An overdue filter finds unfinished tasks and milestones from earlier months, and entries open their source records. CIAS runs as a standalone workspace. AGIS work is deferred.
+
+- Audit engagements support milestones with target dates, descriptions, completion and removal. Member-visible deadlines appear in the calendar and its ICS export, linking back to the original milestone.
+
+- Administrators can configure, order and archive audit phases. Authorized engagement leads and creators can update the current phase. Member-visible history retains the phase name recorded at each change, and the engagement list supports phase filtering.
+
+## Phase 3 delivered
+
+- Authorized leave reviewers can filter and print a management summary by overlapping leave dates, employee, type, and status. Reports show request-level credit amounts and omit private reasons and balances.
+
+- Leave types support configurable classification eligibility, hourly requests, and per-weekday credit charges. Existing defaults are preserved, and unchanged leave windows keep their original deductions.
+
+- Leave credit history records opening balances, grants, reductions, reservations, and reversals. Employees see their own ledger. Authorized reviewers can inspect it from Manage credits.
+
+- Leave forms and approval actions check overlapping pending and approved requests, including partial-day time windows. The interface asks for explicit confirmation when an overlap is found.
+
+- Employee profiles include filterable activity history for task transitions, workspace changes, calendar edits, and changes to the employee's profile and training records. Source permissions apply, and private notes and raw audit metadata are excluded.
+
+- Employee profiles include training and certificate records with issuer, issue or completion date, optional certificate reference and expiry, and an expired indicator. Employees see their own records, and directory editors maintain them.
+
+- Employee profiles contain permission-aware leave history with request status filters and links to the existing Leave workspace. Reasons and balances are omitted.
+
+- Employee profiles show permitted owned events, invitations and assignment deadlines by date, plus completed assignments and verified attendance by month. Owners can open Reports for the selected month directly.
+
+- Employee profiles have separate Assigned tasks, Projects and Audit engagements views. Each links to the original record and uses the viewer's existing permissions.
+
+- Employees shows scheduled availability by Philippine date, including all-day and partial-day leave, office holidays, weekends and overtime. Employee profiles link to available source calendar entries. Dashboard uses the same availability labels.
+
+- Employees has grid and list views, profile details, position, classification and division filters, and an organization view based on assigned supervisors. Directory editors can maintain office details and reporting lines.
+
+## Phase 2 delivered
+
+- Events and Calendar share completion summaries, printable attendance sheets, and organizer-verified participation for one-time and recurring events. The server verifies the original recurrence date and any exception. Completion history and accomplishment reporting preserve the actual date and title after a series edit. An accepted RSVP remains an invitation response. Events gained time filters and duplication.
+- Event editors can set required or optional attendance and supply instructions. Those instructions appear in occurrence details and on the printable attendance form. Organizers can send a private announcement to invitees for an occurrence or its entire series. Notifications open the corresponding event and announcement.
+- Messages now has in-conversation search, previews, date separators, replies, author edits, reactions, one conversation pin, and personal mute and archive controls. New message alerts are consolidated per conversation.
+- Each project and audit workspace now has one Team conversation, created on first use. Current workspace membership controls access. Incoming members can see the existing history, and prior messages start marked read for them. Workspace leads and creators can pin messages.
+- Messages supports typing `@` or opening the mention picker to tag current conversation members. Mention notifications open the exact message in context, including older messages outside the first history page.
+- Announcements now supports drafts, scheduled and immediate publication, selected or all-staff audiences, categories, priority, pinning, expiry, archive, and publisher acknowledgment tracking. The database releases scheduled notices through the existing minute-based `pg_cron` mechanism.
+- Administrators can add, rename, archive, and restore announcement categories from Administration. New drafts use active categories. Existing notices and drafts keep their recorded labels, and filters group them by the catalog entry across renames.
+- Staff can save personal notification preferences for messages and mentions, task updates, optional calendar events, general announcements, and leave decisions. Required alerts still deliver and conversation mute still applies.
+- Notifications now uses the full unread count and has module and unread filters with incremental history. Existing record deep links and click-to-read behavior remain in use.
+
+## Phase 2 files and configuration
+
+- Added `src/pages/Announcements.tsx` and `src/ui/EventCompletion.tsx`. Updated the Event editor, Calendar details, Events, Messages, Dashboard, Notifications, navigation, and the API test suite.
+- `src/ui/WorkspaceConversationButton.tsx` opens the shared conversation from project and audit details. Messages links back to the source workspace and shows an unavailable state when membership is removed.
+- Apply migrations `202611190025` through `202611190034` before deploying this frontend. This uses the current Supabase project and requires no new runtime credentials.
+- Remaining Phase 2 work includes secure attachments and photos, retention-based deletion, and notifications for standalone project updates. File storage and retention rules need the corresponding office decisions before production use.
+
+## Completed in this slice
+
+- Dashboard uses Philippine time and current user data for the greeting, designation, scheduled leave, 11 possible widgets, and approval queues. The daily agenda links to individual occurrences and original task and workspace records.
+- Staff can hide, reorder, and reset dashboard metrics. Preferences save per account in the current browser.
+- Calendar supports authorized drag-and-drop and a date form for rescheduling. Moving a recurring date preserves the original occurrence identity. Overlap warnings check readable calendar events and approved leave before a move or schedule save.
+- Calendar date-range filters use inclusive Philippine dates, support up to 366 days, and are stored in the URL. ICS export uses the full selected range and the active category, workspace, search, and recurrence filters.
+- Calendar adds date navigation, search, a category legend, ICS export of the filtered view, and links to assigned deadlines and project or audit target dates.
+- My Tasks adds assignment and review queues, due-date filters, and paginated task reads. The existing list and board share the filters.
+- Task creators can set optional estimates in minutes. Assignees can record or remove private actual effort without changing task status. Recurring assignments inherit the schedule estimate.
+- Projects can be archived and restored. Archival removes project planning dates from active views while preserving source records and existing assignment workflows.
+- Assignees receive one upcoming reminder the day before or on the due date and one overdue reminder the next day. The optional preference is separate from task assignment and review alerts.
+- Standalone tasks can repeat daily, weekly, or monthly. Each date produces one assignment through the normal task workflow. Schedule owners can see upcoming dates and stop future assignments.
+- Staff with task creation permission can save and archive private standalone task templates. Applying a template fills editable task fields and suggests a due date from the new start date.
+- Staff with project creation permission can save private project templates and start new projects with shifted dates, fresh assignments, and copied milestones, subtasks, and prerequisites.
+- Administrators can name project and task workflow stages and select the starting stage for new tasks. Projects can use an explicit stage or derive it from progress. Tasks support holds, cancellation, and review in progress. Revision requests require a comment.
+- Project activities support same-project prerequisites. Activity details, cards and the timeline show blocked work. The server checks readiness on status transitions and rejects circular and concurrent conflicting dependency edits.
+- Project milestones support target dates, descriptions, completion and reopening. They appear in the Milestones tab, timeline, and calendar, where they link back to the project.
+- Projects adds card, list and board views with persistent in-page filters, sorting, and overdue indicators. Project detail retains its existing activity timeline and progress.
+- Dashboard shortcuts open the existing task, project, message, announcement, and leave forms where authorized. The accomplishment shortcut opens the Reports workspace.
+
+## Files and database
+
+- Dashboard and work queues use the shared queries and calendar projections in `src/workspace-schedule.ts`.
+- The UI changes are in `src/pages/Dashboard.tsx`, `Calendar.tsx`, `Work.tsx`, `Projects.tsx`, `Messages.tsx`, `Leave.tsx`, `Operations.tsx`, `src/ui/CalendarBoard.tsx`, and `src/styles.css`.
+- `src/calendar-export.ts` serializes exported occurrences. `tests/browser.mjs` checks the integrated views.
+- This slice changes no database schema, production settings, or dependencies. The changes use existing Supabase migrations and RLS. See DATABASE_CHANGES.md and SECURITY_AND_PERMISSIONS.md.
+
+## Outstanding work
+
+- Active-project counts use existing task completion and planned starts. Dashboard availability reflects approved leave. Broader availability and shared dashboard preferences remain future work.
+- Calendar project and audit target dates come from planned end dates. Project milestones are projected from their own records and follow workspace membership.
+- Phases 3–8 remain open. Existing leave, simulator, employee administration and reporting features remain the foundation for those phases.
+
+## Next implementation step
+
+The next independent milestone is Phase 8 Office Simulator viewport verification. Verify that the canvas and primary controls fit short desktop and narrow phone viewports, that the directory and settings remain reachable, and that resizing preserves playback state. Storage usage and backup reporting require verifi
+t office storage and retention decisions.
+
+## Verification and configuration
+
+See TESTING_REPORT.md. Local verification uses the existing local Supabase stack and Vite. This slice has no new environment variables or service setup.
