@@ -111,24 +111,39 @@ function AvailabilityBadge({value}:{value:EmployeeAvailability}) {
 
 function Organization({people,open,availability}:{people:Employee[];open:(id:string)=>void;availability?:(id:string)=>EmployeeAvailability}) {
   const branches=new Map<string|null,Employee[]>()
+  const activeIds=new Set(people.map(person=>person.id))
   for (const person of people) {
-    const parent=person.supervisor_id
+    const parent=person.supervisor_id && activeIds.has(person.supervisor_id) ? person.supervisor_id : null
     const group=branches.get(parent) ?? []
     group.push(person)
     branches.set(parent,group)
   }
-  function branch(members:Employee[]) {
-    return <ul className="employee-chart">{members.map(person=><li key={person.id}>
-      <div className="record-row"><Avatar name={person.full_name}/><div>
-        <strong><button type="button" className="text-link" onClick={()=>open(person.id)}>{person.full_name}</button></strong>
-        <small>{person.position_title || person.designation}{person.division && ' · '+person.division}</small>
-      </div>{availability && <AvailabilityBadge value={availability(person.id)}/>}</div>
-      {!!branches.get(person.id)?.length && branch(branches.get(person.id)!)}
+  function branch(members:Employee[],className:string) {
+    return <ul className={className}>{members.map(person=><li key={person.id}>
+      <div className="employee-chart-person">
+        <Avatar name={person.full_name}/>
+        <div className="employee-chart-identity">
+          <button type="button" className="text-link" onClick={()=>open(person.id)}>{person.full_name}</button>
+          <small>{person.position_title || person.designation}</small>
+          {person.division && <small>{person.division}</small>}
+        </div>
+        {availability && <AvailabilityBadge value={availability(person.id)}/>}
+      </div>
+      {branches.has(person.id) && branch(branches.get(person.id)!,'employee-chart-reports')}
     </li>)}</ul>
   }
   const roots=branches.get(null) ?? []
-  return <Card title="Reporting hierarchy" description="Employees without an active supervisor appear at the top level.">
-    {roots.length ? branch(roots) : <Empty title="No employees in the reporting hierarchy"/>}
+  const leaders=roots.filter(person=>branches.has(person.id))
+  const unassigned=roots.filter(person=>!branches.has(person.id))
+  return <Card title="Reporting hierarchy" description="Reporting lines follow the immediate supervisor saved in each employee profile.">
+    {!roots.length && <Empty title="No employees in the reporting hierarchy"/>}
+    {!!leaders.length && <div className="employee-chart" role="region" aria-label="Organization chart" tabIndex={0}>
+      {branch(leaders,'employee-chart-roots')}
+    </div>}
+    {!!unassigned.length && <section className="employee-chart-unassigned" aria-label="Employees without a reporting line">
+      <h3>Employees without a reporting line</h3>
+      {branch(unassigned,'employee-chart-grid')}
+    </section>}
   </Card>
 }
 

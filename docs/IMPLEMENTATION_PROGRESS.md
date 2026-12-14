@@ -6,6 +6,8 @@ Phase 0 is complete. The first Phase 1 slice is implemented. Phase 8 integrated 
 
 ## Phase 8 delivered
 
+- The Office Simulator viewport checks and local production-build smoke suite passed. On the user-supplied Vercel deployment, the signed-out Simulator deep link, public Supabase connection, account-service CORS preflight, and both Word template assets passed.
+
 - The leave cancellation browser suite also checks responsive request forms, status filters, and supervisor review controls at 320 px and 1280 px. The request can be filed and its cancellation confirmed at 320 px.
 
 - Responsive project planning coverage verifies opening project cards at 320 px and desktop widths, assigning an activity to two employees on a phone viewport, and opening the saved activity from the timeline at both widths. The timeline has a named keyboard-focusable region and wraps activity and milestone titles.
@@ -172,8 +174,7 @@ Phase 0 is complete. The first Phase 1 slice is implemented. Phase 8 integrated 
 
 ## Next implementation step
 
-The next independent milestone is Phase 8 Office Simulator viewport verification. Verify that the canvas and primary controls fit short desktop and narrow phone viewports, that the directory and settings remain reachable, and that resizing preserves playback state. Storage usage and backup reporting require verifi
-t office storage and retention decisions.
+The next incomplete milestone is authenticated hosted verification. With an approved test account, verify username sign-in, session restoration after refreshing the Simulator deep link, 3D canvas rendering, and in-app downloads for both Word annexes. The public checks on the supplied deployment have passed. A separate staging environment has yet to be confirmed. Storage usage and backup reporting require verified data sources. Phase 4 confidential file storage awaits approved access rules. Phase 3 leave entitlement and accrual awaits confirmed values, frequency, effective dates, and carryover rules. Phase 2 attachments and message deletion await office storage and retention decisions.
 
 ## Verification and configuration
 

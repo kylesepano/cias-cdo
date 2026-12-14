@@ -95,7 +95,11 @@ export default function Calendar({user}:{user:Profile}) {
     {can(user,'calendar:manage') && <Button onClick={() => setImporting(true)}><Upload size={16}/> Import CSV</Button>}
     <Button variant="primary" onClick={() => setEditor('new')}><CalendarPlus size={17}/> New event</Button>
   </PageTitle>
-  <CalendarBoard items={items} onRangeChange={setWindowDates} dateFilter={dateFilter}
+  <CalendarBoard items={items} onRangeChange={setWindowDates} dateFilter={dateFilter} legend={
+    <ul className="calendar-legend" aria-label="Calendar category legend">{allCategories.map(category=><li key={category.id}>
+      <span aria-hidden="true" style={{backgroundColor:category.color}}/>{category.name}
+    </li>)}</ul>
+  }
     onExport={events.isSuccess && exceptions.isSuccess && people.isSuccess && assigned.isSuccess && workspaces.isSuccess && milestones.isSuccess && auditMilestones.isSuccess ? downloadCalendar : undefined}
     canMove={item=>!item.event.id.startsWith('birthday-') && !scheduleCategories.some(category=>category.id===item.event.category_id)
       && canEditCalendarEvent(user,item.event)} onMove={openMove} onSelect={item=>{
@@ -113,9 +117,6 @@ export default function Calendar({user}:{user:Profile}) {
     {dateFilter && <p role="status" className="muted calendar-range-status">Showing {day(dateFilter.first).toFormat('MMM d, yyyy')} through {day(dateFilter.last).toFormat('MMM d, yyyy')}</p>}
     {dateFilter && (events.isPending || exceptions.isPending) && <Busy/>}
     {moveNotice && <p role="status" className="muted">{moveNotice}</p>}
-    <ul className="calendar-legend" aria-label="Calendar category legend">{allCategories.map(category=><li key={category.id}>
-      <span aria-hidden="true" style={{backgroundColor:category.color}}/>{category.name}
-    </li>)}</ul>
     <ErrorText issue={events.error || exceptions.error || categories.error || people.error || assigned.error || workspaces.error || milestones.error || auditMilestones.error}/>
   </CalendarBoard>
   {detail && <EventDetails key={detail.id+'|'+focusedUpdate} item={detail} user={user} people={people.data || []} focusedUpdate={focusedUpdate}

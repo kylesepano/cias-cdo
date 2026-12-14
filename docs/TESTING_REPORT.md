@@ -1,5 +1,9 @@
 # Testing report
 
+## Hosted public verification
+
+- On December 14, 2026, `npm run test:staging -- --preflight` passed in Edge against the user-supplied Vercel deployment. The signed-out Simulator deep link loaded, the app successfully read public office information from the supplied Supabase origin, and the accounts function accepted the browser preflight. Both hosted Word templates returned readable DOCX content. Authenticated hosted workflows and a separate staging environment remain unverified.
+
 ## Hosted staging smoke test preparation
 
 - The staging browser runner passed against a local production build with a temporary staff account. It verified the protected Simulator deep link, username sign-in, session restoration on refresh, the 3D canvas, and both DOCX downloads without saving a report. The actual Vercel preview and staging Supabase remain unverified.

@@ -290,7 +290,7 @@ function Shell({user,children}:{user:Profile;children:ReactNode}) {
           </div>
         </div>
       </header>
-      <main id="workspace-content" className={path==='/office-simulator' ? 'content office-content' : 'content'}>{children}</main>
+      <main id="workspace-content" className={'content'+(path==='/office-simulator' ? ' office-content' : path==='/' ? ' calendar-content' : '')}>{children}</main>
     </div>
   </div>
 }

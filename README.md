@@ -151,7 +151,7 @@ Use a preview connected to a separate staging Supabase project with the CIAS mig
 | `CIAS_STAGING_USERNAME` | Dedicated staging staff username |
 | `CIAS_STAGING_PASSWORD` | Dedicated staging staff password, supplied through a local secret store or masked prompt |
 
-Run `npm run test:staging`. The browser permits requests to the two configured origins. It signs in through the app and checks the Simulator deep link and refresh, then downloads and reads both Word files without saving a report. If Vercel asks for preview access before serving the app, use an approved browser session to perform the same checks manually.
+Run `npm run test:staging -- --preflight` to check the signed-out deep link, Supabase connection, and accounts CORS using only the two URLs. Run `npm run test:staging` with the dedicated account variables for the signed-in checks. The browser permits requests to the two configured origins. It signs in through the app and checks the Simulator deep link and refresh, then downloads and reads both Word files without saving a report. If Vercel asks for preview access before serving the app, use an approved browser session to perform the same checks manually.
 
 ## Operations before an office pilot
 

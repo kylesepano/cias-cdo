@@ -33,7 +33,7 @@ export function LeaveCreditLedger({employee,viewer,types,people}:{
     },
   })
   const rows=ledger.data?.slice(0,limit) ?? []
-  return <Card title="Leave credit history" icon={History} description="Grants, reservations, and credits returned. Balances are shown after each change.">
+  return <Card title="Leave credit history" icon={History} className="leave-credit-ledger" description="Grants, reservations, and credits returned. Balances are shown after each change.">
     <div className="work-filters"><select aria-label="Credit history leave type" value={type}
       onChange={event=>{setType(event.target.value);setLimit(pageSize)}}>
       <option value="">All leave types</option>{types.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}

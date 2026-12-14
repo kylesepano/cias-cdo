@@ -91,6 +91,8 @@ try {
   for (const width of [320,1280]) {
     await page.setViewportSize({width,height:width===320 ? 568 : 900})
     await checkLayout(page,page.locator('.leave-requests'),button(statuses(page),'Pending'),button(statuses(page),'Awaiting cancellation'))
+    const ledger=page.locator('.leave-credit-ledger')
+    assert.ok(await ledger.evaluate(card=>card.getBoundingClientRect().top-card.previousElementSibling.getBoundingClientRect().bottom>=12))
     await button(statuses(page),'Pending').click()
     await requestRow(page).waitFor()
     assert.equal(await button(statuses(page),'Pending').getAttribute('aria-pressed'),'true')

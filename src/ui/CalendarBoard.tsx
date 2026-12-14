@@ -39,7 +39,7 @@ function eventTime(item:Occurrence,date:string) {
   return end?.toISODate()===date ? time+' – '+end.toFormat('h:mm a') : time
 }
 
-export function CalendarBoard({items,onRangeChange,onSelect,colorFor,initialView,filters,children,onExport,canMove,onMove,dateFilter}:{
+export function CalendarBoard({items,onRangeChange,onSelect,colorFor,initialView,filters,children,legend,onExport,canMove,onMove,dateFilter}:{
   items:Occurrence[]
   onRangeChange?:(range:CalendarRange)=>void
   onSelect?:(item:Occurrence)=>void
@@ -47,13 +47,17 @@ export function CalendarBoard({items,onRangeChange,onSelect,colorFor,initialView
   initialView?:string
   filters?:ReactNode
   children?:ReactNode
+  legend?:ReactNode
   canMove?:(item:Occurrence)=>boolean
   onMove?:(item:Occurrence,start:string,end:string|null)=>void
   onExport?:(items:Occurrence[])=>void
   dateFilter?:CalendarDateFilter|null
 }) {
   const calendar = useRef<FullCalendar>(null)
+  const calendarGrid = useRef<HTMLDivElement>(null)
   const mobile = useMedia('(max-width: 650px)')
+  const wide = useMedia('(min-width: 900px)')
+  const desktopFit = useMedia('(min-width: 900px) and (min-height: 600px)') && !!legend
   const [heading,setHeading] = useState(now().toFormat('MMMM yyyy'))
   const [view,setView] = useState(initialView ?? 'dayGridMonth')
   const [showRecurring,setShowRecurring] = useState(true)
@@ -69,6 +73,18 @@ export function CalendarBoard({items,onRangeChange,onSelect,colorFor,initialView
   const filterEnd=dateFilter?.last
   const bounds=dateFilter ? calendarDateWindow(dateFilter) : null
   const color=(item:Occurrence)=>colorFor?.(item) || '#087d74'
+
+  useEffect(()=>{
+    const grid=calendarGrid.current
+    if (!desktopFit || !grid) return
+    let frame=0
+    const observer=new ResizeObserver(()=>{
+      cancelAnimationFrame(frame)
+      frame=requestAnimationFrame(()=>calendar.current?.getApi().updateSize())
+    })
+    observer.observe(grid)
+    return ()=>{observer.disconnect();cancelAnimationFrame(frame)}
+  },[desktopFit])
 
   useEffect(()=>{
     if (!week) return
@@ -120,8 +136,12 @@ export function CalendarBoard({items,onRangeChange,onSelect,colorFor,initialView
       </Button>}
     </div>
     {children}
+    {legend && !wide && <details className="calendar-legend-disclosure"><summary>Legend</summary>{legend}</details>}
+    <div className={'calendar-board-body'+(legend && wide ? ' calendar-board-with-legend' : '')}>
+    <div className="calendar-grid" ref={calendarGrid}>
     <FullCalendar ref={calendar} plugins={plugins} initialDate={filterStart} initialView={view} timeZone={ZONE}
-      headerToolbar={false} height="auto" firstDay={1} scrollTime="07:00:00"
+      headerToolbar={false} height={desktopFit ? '100%' : 'auto'} expandRows={desktopFit}
+      fixedWeekCount={!legend} dayMaxEvents={desktopFit} firstDay={1} scrollTime="07:00:00"
       noEventsContent="No events in this period." eventTimeFormat={{hour:'numeric',minute:'2-digit',meridiem:'short'}}
       navLinks={compactMonth}
       navLinkDayClick={date=>{
@@ -177,6 +197,11 @@ export function CalendarBoard({items,onRangeChange,onSelect,colorFor,initialView
         if (item) onSelect?.(item)
       }}
     />
+    </div>
+    {legend && wide && <aside className="calendar-legend-panel" aria-label="Calendar legend" tabIndex={0}>
+      <h3>Legend</h3>{legend}
+    </aside>}
+    </div>
     {compactMonth && <section className="calendar-day-agenda" aria-label="Selected day agenda">
       <h3 aria-live="polite">{day(selectedDate).toFormat('EEEE, MMMM d')}</h3>
       {agendaItems.length ? <ul>
