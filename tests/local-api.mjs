@@ -150,13 +150,13 @@ test('Supabase Auth, direct API RLS, and persisted CIAS workflows',async t=>{
       assert.equal((await head.api.rpc('save_office_information',request)).error?.code,'42501')
       assert.ok((await head.api.from('app_settings').update({office_display_name:request.display_name}).eq('id',true)).error)
     })
-    await t.test('employee training records are private, versioned, and managed by directory editors',async()=>{
+    await t.test('employee training records are private, versioned, and managed by owners or directory editors',async()=>{
       const entry={employee:member.id,target:null,expected_updated_at:null,data:{kind:'certificate',title:'QA certificate',
         provider:'QA issuer',completed_on:'2026-10-10',expires_on:'2027-10-10',reference_number:'QA-123'}}
       const save=(api,args)=>api.rpc('save_employee_training_record',args)
-      assert.match((await save(member.api,entry)).error?.message ?? '',/Permission denied/)
+      assert.equal((await save(head.api,entry)).error?.code,'42501')
       assert.ok((await save(outsider.api,{...entry,data:{...entry.data,expires_on:'2026-10-09'}})).error)
-      const target=await ok(save(outsider.api,entry))
+      const target=await ok(save(member.api,entry))
       const records=api=>ok(rows(api,'employee_training_records').eq('id',target))
       const [saved]=await records(member.api)
       assert.equal(saved.reference_number,'QA-123')
@@ -164,12 +164,14 @@ test('Supabase Auth, direct API RLS, and persisted CIAS workflows',async t=>{
       assert.deepEqual(await records(head.api),[])
       assert.ok((await member.api.from('employee_training_records').update({title:'Unauthorized'}).eq('id',target)).error)
       const edit={...entry,target,expected_updated_at:saved.updated_at,data:{...entry.data,provider:'Updated issuer'}}
+      assert.equal((await save(head.api,edit)).error?.code,'42501')
+      assert.match((await save(head.api,{...edit,employee:head.id})).error?.message ?? '',/changed/)
       await ok(save(outsider.api,edit))
       assert.match((await save(outsider.api,{...edit,archive:true})).error?.message ?? '',/changed/)
       assert.match((await save(outsider.api,{...edit,employee:head.id})).error?.message ?? '',/changed/)
       const [current]=await records(member.api)
       assert.equal(current.provider,'Updated issuer')
-      await ok(save(outsider.api,{...edit,expected_updated_at:current.updated_at,archive:true,data:{}}))
+      await ok(save(member.api,{...edit,expected_updated_at:current.updated_at,archive:true,data:{}}))
       assert.deepEqual(await records(member.api),[])
       assert.deepEqual(await records(outsider.api),[])
     })

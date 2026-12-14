@@ -109,7 +109,7 @@ The employee can view their own history, and users with leave approval rights ca
 
 ## Employee training and certificates
 
-Employees can read their own active records. Directory editors can read and maintain records for active employees, with stale edits rejected and changes logged. This slice stores certificate metadata. File storage remains subject to the office attachment and retention decisions.
+Employees can read and maintain their own training and certificate records. Directory editors can read and maintain records for active employees. The write function rejects stale edits and logs changes. Records store certificate metadata. File storage remains subject to the office attachment and retention decisions.
 
 ## Employee activity history
 

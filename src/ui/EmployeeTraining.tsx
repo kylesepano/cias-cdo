@@ -12,19 +12,18 @@ const trainingKey='employee-training'
 const pageSize=15
 
 export function EmployeeTraining({employeeId,viewer}:{employeeId:string;viewer:Profile}) {
-  const editable=can(viewer,'directory:edit')
-  const allowed=employeeId===viewer.id || editable
+  const editable=employeeId===viewer.id || can(viewer,'directory:edit')
   const [filter,setFilter]=useState('')
   const [limit,setLimit]=useState(pageSize)
   const [editing,setEditing]=useState<TrainingRecord|'new'|null>(null)
   const records=useQuery({
-    queryKey:[trainingKey,viewer.id,employeeId],enabled:allowed,
+    queryKey:[trainingKey,viewer.id,employeeId],enabled:editable,
     queryFn:()=>pages<TrainingRecord>((first,last)=>db.from('employee_training_records')
       .select('id,kind,title,provider,completed_on,expires_on,reference_number,updated_at')
       .eq('employee_id',employeeId).order('completed_on',{ascending:false}).order('id').range(first,last)),
   })
-  if (!allowed) return <Empty title="Training records are available to the employee and directory editors"/>
-  if (editing && editable) return <TrainingEditor employeeId={employeeId} item={editing==='new' ? null : editing} close={()=>setEditing(null)}/>
+  if (!editable) return <Empty title="Training records are available to the employee and directory editors"/>
+  if (editing) return <TrainingEditor employeeId={employeeId} item={editing==='new' ? null : editing} close={()=>setEditing(null)}/>
   const rows=(records.data ?? []).filter(item=>!filter || item.kind===filter)
   const today=now().toISODate()!
   return <section className="stack" aria-label="Training and certificates">
@@ -32,7 +31,7 @@ export function EmployeeTraining({employeeId,viewer}:{employeeId:string;viewer:P
       <select aria-label="Training record type" value={filter} onChange={event=>{setFilter(event.target.value);setLimit(pageSize)}}>
         <option value="">All records</option><option value="training">Training</option><option value="certificate">Certificates</option>
       </select>
-      {editable && <Button variant="primary" onClick={()=>setEditing('new')}>Add training record</Button>}
+      <Button variant="primary" onClick={()=>setEditing('new')}>Add training record</Button>
     </div>
     <ErrorText issue={records.error}/>
     {records.isPending ? <Busy/> : records.isSuccess && (rows.length ? <>
@@ -44,7 +43,7 @@ export function EmployeeTraining({employeeId,viewer}:{employeeId:string;viewer:P
         </div>
         <span className={'badge '+(item.expires_on && item.expires_on<today ? 'declined' : '')}>
           {item.expires_on && item.expires_on<today ? 'Expired' : item.kind==='certificate' ? 'Certificate' : 'Training'}</span>
-        {editable && <Button size="small" aria-label={'Edit '+item.title} onClick={()=>setEditing(item)}>Edit</Button>}
+        <Button size="small" aria-label={'Edit '+item.title} onClick={()=>setEditing(item)}>Edit</Button>
       </li>)}</ul>
       {rows.length>limit && <Button onClick={()=>setLimit(limit+pageSize)}>Show more records</Button>}
     </> : <Empty title="No training or certificate records"/>)}

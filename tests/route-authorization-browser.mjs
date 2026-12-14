@@ -47,7 +47,7 @@ async function signedInPage(browser,api) {
 }
 
 const routes=[['/tasks','My tasks'],['/projects','Projects'],['/engagements','Audit engagements'],
-  ['/messages','Messages'],['/employees','Employees'],['/leave','Leave'],['/reports','Reports'],['/settings','Settings']]
+  ['/messages','Messages'],['/employees','Employees'],['/leave','Leave'],['/reports','Reports'],['/settings','Settings'],['/profile','My profile']]
 const privilegedSections=['System health','Office information','Staff accounts','Activity log']
 const configurationSections=['Announcement categories','Project and task workflows','Audit phases']
 const heading=(page,name)=>page.getByRole('heading',{name,exact:true})
@@ -90,6 +90,27 @@ try {
     await navigate(staff,path)
     await heading(staff,title).waitFor()
   }
+  await staff.setViewportSize({width:390,height:844})
+  await staff.getByRole('button',{name:'Account menu'}).click()
+  await staff.getByRole('link',{name:'My profile',exact:true}).click()
+  assert.equal(await staff.getByRole('button',{name:'Edit employee details',exact:true}).count(),0)
+  await staff.getByRole('button',{name:'Training & certificates',exact:true}).click()
+  await staff.getByRole('button',{name:'Add training record'}).click()
+  await staff.getByRole('combobox',{name:'Record type'}).selectOption('certificate')
+  await staff.getByLabel('Title',{exact:true}).fill('QA personal certificate')
+  await staff.getByLabel('Issue date',{exact:true}).fill('2026-10-10')
+  await staff.getByRole('button',{name:'Save record'}).click()
+  await staff.getByText('QA personal certificate',{exact:true}).waitFor()
+  await staff.reload()
+  await staff.getByRole('button',{name:'Edit QA personal certificate'}).click()
+  await staff.getByLabel('Title',{exact:true}).fill('QA updated certificate')
+  await staff.getByRole('button',{name:'Save record'}).click()
+  await staff.getByText('QA updated certificate',{exact:true}).waitFor()
+  await staff.getByRole('button',{name:'Edit QA updated certificate'}).click()
+  await staff.getByRole('button',{name:'Archive record'}).click()
+  await staff.getByRole('button',{name:'Confirm archive'}).click()
+  await staff.getByText('No training or certificate records',{exact:true}).waitFor()
+  assert.equal(await staff.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false)
   await navigate(staff,'/administration')
   await staff.waitForURL(new URL('/',app).href)
   await heading(staff,'Calendar').waitFor()
@@ -135,7 +156,10 @@ try {
     ...sessions.map(api=>ok(api.auth.signOut({scope:'local'}))),
     (async()=>{
       if (privateProject) await ok(service.from('audit_engagements').delete().eq('id',privateProject.id))
-      for (const id of fixtures) await ok(service.auth.admin.deleteUser(id))
+      for (const id of fixtures) {
+        await ok(service.from('activity_logs').delete().eq('entity','employee_training').eq('actor_id',id))
+        await ok(service.auth.admin.deleteUser(id))
+      }
     })(),
   ])
   for (const result of cleanup) if (result.status==='rejected') throw result.reason

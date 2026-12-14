@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
-import { Box, MessageSquare, Pencil, Search, UsersRound } from 'lucide-react'
+import { Box, MessageSquare, Pencil, Search, UserRound, UsersRound } from 'lucide-react'
 import { useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { pages } from '../calendar-data'
 import { calendarDateFilter } from '../calendar-range'
 import { account, can, day, db, now, rpc, useAction, values, type Person, type Profile } from '../data'
@@ -18,6 +18,7 @@ type Employee = Person & {
   office_contact:string; updated_at:string|null
 }
 const directoryKey='employee-directory'
+const readDirectory=()=>pages<Employee>((start,end)=>db.rpc('employee_directory').range(start,end))
 const employeeFields = [
   ['position_title','Position',120],['division','Division or unit',120],
   ['employment_classification','Employment classification',120],['office_contact','Office contact',160],
@@ -28,7 +29,7 @@ export function Employees({user}:{user:Profile}) {
   const linkedEmployee=params.get('employee')
   const linkedDate=params.get('date')
   const profileTab=params.get('tab')==='schedule' ? 'schedule' : 'overview'
-  const staff=useQuery({queryKey:[directoryKey],queryFn:()=>pages<Employee>((start,end)=>db.rpc('employee_directory').range(start,end))})
+  const staff=useQuery({queryKey:[directoryKey],queryFn:readDirectory})
   const [search,setSearch]=useState('')
   const [date,setDate]=useState(()=>calendarDateFilter(linkedDate,linkedDate)?.first ?? now().toISODate()!)
   const [availabilityFilter,setAvailabilityFilter]=useState('')
@@ -105,6 +106,25 @@ export function Employees({user}:{user:Profile}) {
   </>
 }
 
+export function MyProfile({user}:{user:Profile}) {
+  const [params,setParams]=useSearchParams()
+  const tab=profileWorkTabs.find(([id])=>id===params.get('tab'))?.[0] ?? 'overview'
+  const staff=useQuery({queryKey:[directoryKey],queryFn:readDirectory})
+  const people=staff.data ?? []
+  const person=people.find(employee=>employee.id===user.id)
+  const date=now().toISODate()!
+  const availability=useEmployeeAvailability(date)
+  const navigate=useNavigate()
+  return <>
+    <PageTitle title="My profile" icon={UserRound} description={user.full_name}/>
+    <ErrorText issue={staff.error || availability.error}/>
+    {staff.isPending ? <Busy/> : person ? <EmployeeProfile person={person} people={people} user={user} date={date}
+      pageTab={tab} changePageTab={next=>setParams(next==='overview' ? {} : {tab:next},{replace:true})}
+      open={id=>navigate('/employees?employee='+id)} availability={availability.ready ? availability.forEmployee(user.id) : undefined}/> :
+      !staff.error && <Card><Empty title="Employee profile unavailable"/></Card>}
+  </>
+}
+
 function AvailabilityBadge({value}:{value:EmployeeAvailability}) {
   return <span className={'badge '+(value.status==='leave' || value.status==='partial_leave' ? 'needs_revision' : '')}>
     {availabilityLabels[value.status]}</span>
@@ -150,11 +170,12 @@ function Organization({people,open,availability}:{people:Employee[];open:(id:str
   </Card>
 }
 
-function EmployeeProfile({person,people,user,close,open,date,availability,initialTab}:{
-  person:Employee;people:Employee[];user:Profile;close:()=>void;open:(id:string)=>void;date:string;availability?:EmployeeAvailability
-  initialTab:ProfileWorkTab
+function EmployeeProfile({person,people,user,close,open,date,availability,initialTab='overview',pageTab,changePageTab}:{
+  person:Employee;people:Employee[];user:Profile;close?:()=>void;open:(id:string)=>void;date:string;availability?:EmployeeAvailability
+  initialTab?:ProfileWorkTab;pageTab?:ProfileWorkTab;changePageTab?:(tab:ProfileWorkTab)=>void
 }) {
-  const [tab,setTab]=useState<ProfileWorkTab>(initialTab)
+  const [dialogTab,setDialogTab]=useState<ProfileWorkTab>(initialTab)
+  const tab=pageTab ?? dialogTab
   const [mode,setMode]=useState<'profile'|'details'|'name'>('profile')
   const supervisor=people.find(row=>row.id===person.supervisor_id)
   const reports=people.filter(row=>row.supervisor_id===person.id)
@@ -164,8 +185,7 @@ function EmployeeProfile({person,people,user,close,open,date,availability,initia
     classification:data.employment_classification,contact:data.office_contact,expected_updated_at:person.updated_at,
   }),[directoryKey],()=>setMode('profile'))
   const editable=can(user,'directory:edit')
-  return <Dialog title={person.full_name} close={close}>
-    {mode==='name' && editable ? <form className="form-grid" onSubmit={event=>{event.preventDefault();rename.mutate(values(event.currentTarget).name)}}>
+  const content=mode==='name' && editable ? <form className="form-grid" onSubmit={event=>{event.preventDefault();rename.mutate(values(event.currentTarget).name)}}>
       <Field label="Full name" wide><input name="name" required maxLength={120} defaultValue={person.full_name}/></Field>
       <ErrorText issue={rename.error}/>
       <div className="dialog-actions wide"><Button onClick={()=>setMode('profile')}>Back</Button>
@@ -181,7 +201,8 @@ function EmployeeProfile({person,people,user,close,open,date,availability,initia
         <Button type="submit" variant="primary" disabled={save.isPending}>Save employee details</Button></div>
     </form> : <div className="stack">
       <div className="segmented employee-profile-tabs" role="group" aria-label="Employee profile views">
-        {profileWorkTabs.map(([id,label])=><button key={id} type="button" aria-pressed={tab===id} onClick={()=>setTab(id)}>{label}</button>)}
+        {profileWorkTabs.map(([id,label])=><button key={id} type="button" aria-pressed={tab===id}
+          onClick={()=> (changePageTab ?? setDialogTab)(id)}>{label}</button>)}
       </div>
       {tab==='overview' ? <>
       <div className="record-row"><Avatar name={person.full_name} large/><div><strong>{person.designation}</strong>{person.division && <small>{person.division}</small>}</div></div>
@@ -213,6 +234,6 @@ function EmployeeProfile({person,people,user,close,open,date,availability,initia
         tab==='training' ? <EmployeeTraining employeeId={person.id} viewer={user}/> :
         tab==='history' ? <EmployeeActivityHistory employeeId={person.id} viewer={user}/> :
         <EmployeeWork employeeId={person.id} viewerId={user.id} tab={tab}/>}
-    </div>}
-  </Dialog>
+    </div>
+  return close ? <Dialog title={person.full_name} close={close}>{content}</Dialog> : <Card>{content}</Card>
 }

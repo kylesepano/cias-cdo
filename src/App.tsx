@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import type { Session } from '@supabase/supabase-js'
 import { useQuery,useQueryClient } from '@tanstack/react-query'
-import { ArrowRight, Bell, Box, CalendarDays, ChevronDown, ClipboardList, Eye, EyeOff, FileChartColumn, FolderOpen, LayoutDashboard, List, LockKeyhole, LogOut, Megaphone, Menu, MessageSquare, Moon, PanelLeftClose, PanelLeftOpen, Settings as SettingsIcon, Shield, Sun, Umbrella, UsersRound, X } from 'lucide-react'
+import { ArrowRight, Bell, Box, CalendarDays, ChevronDown, ClipboardList, Eye, EyeOff, FileChartColumn, FolderOpen, LayoutDashboard, List, LockKeyhole, LogOut, Megaphone, Menu, MessageSquare, Moon, PanelLeftClose, PanelLeftOpen, Settings as SettingsIcon, Shield, Sun, Umbrella, UserRound, UsersRound, X } from 'lucide-react'
 import { lazy,Suspense,useEffect,useRef,useState,type ReactNode } from 'react'
 import { useForm } from 'react-hook-form'
 import { Link,NavLink,Navigate,Route,Routes,useLocation } from 'react-router-dom'
@@ -27,6 +27,7 @@ const Workspace=lazy(()=>import('./pages/Work').then(module=>({default:module.Wo
 const Announcements=lazy(()=>import('./pages/Announcements'))
 const Leave=lazy(()=>import('./pages/Leave'))
 const Employees=lazy(()=>import('./pages/Operations').then(module=>({default:module.Employees})))
+const MyProfile=lazy(()=>import('./pages/Employees').then(module=>({default:module.MyProfile})))
 const Notifications=lazy(()=>import('./pages/Operations').then(module=>({default:module.Notifications})))
 const Reports=lazy(()=>import('./pages/Operations').then(module=>({default:module.Reports})))
 const Settings=lazy(()=>import('./pages/Operations').then(module=>({default:module.Settings})))
@@ -52,7 +53,7 @@ const nav = [
     {href:'/administration',label:'Administration',icon:Shield,require:'calendar:manage'},
   ]},
 ]
-const pageNames:Record<string,string>={ '/calendar':'Calendar','/notifications':'Notifications','/settings':'Settings',
+const pageNames:Record<string,string>={ '/calendar':'Calendar','/notifications':'Notifications','/settings':'Settings','/profile':'My profile',
   ...Object.fromEntries(nav.flatMap(group=>group.items.map(item=>[item.href,item.label]))) }
 
 function ThemeToggle() {
@@ -102,6 +103,7 @@ export default function App() {
     <Route path="/engagements/:id" element={<Workspace user={user}/>}/><Route path="/messages" element={<Messages user={user}/>}/>
     <Route path="/announcements" element={<Announcements user={user}/>}/><Route path="/leave" element={<Leave user={user}/>}/>
     <Route path="/employees" element={<Employees user={user}/>}/><Route path="/notifications" element={<Notifications/>}/>
+    <Route path="/profile" element={<MyProfile user={user}/>}/>
     <Route path="/reports" element={<Reports user={user}/>}/>
     <Route path="/administration" element={can(user,'calendar:manage') ? <Administration user={user}/> : <Navigate to="/" replace/>}/>
     <Route path="/settings" element={<Settings user={user}/>}/><Route path="*" element={<Navigate to="/" replace/>}/>
@@ -285,6 +287,7 @@ function Shell({user,children}:{user:Profile;children:ReactNode}) {
             <button type="button" className="account-toggle" aria-label="Account menu" aria-expanded={accountOpen}
               aria-controls={accountOpen ? 'account-shortcuts-panel' : undefined} onClick={()=>setOpenPanel(accountOpen ? null : 'account')}><Avatar name={user.full_name}/><ChevronDown size={15}/></button>
             {accountOpen && <section className="account-menu" id="account-shortcuts-panel" aria-label="Account shortcuts"><strong>{user.full_name}</strong><small>@{user.username}</small>
+              <Link to="/profile" onClick={()=>setOpenPanel(null)}><UserRound size={16}/> My profile</Link>
               <Link to="/settings" onClick={()=>setOpenPanel(null)}><SettingsIcon size={16}/> Settings</Link>
               <button type="button" onClick={()=>void db.auth.signOut({scope:'local'})}><LogOut size={16}/> Sign out</button></section>}
           </div>

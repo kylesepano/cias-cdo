@@ -123,6 +123,8 @@ The profile tab selects summary fields from existing leave requests and reads th
 
 Migration `202611190046_employee_training.sql` adds employee-linked training and certificate metadata. Records support a provider or issuer, completion or issue date, and optional certificate expiry and reference. Archiving retains the record and hides it from active profile reads. Apply the migration before deploying the frontend.
 
+Migration `202611190064_self_service_training.sql` lets signed-in active employees create, edit, and archive their own records through the existing write function. Apply it before deploying My profile. Existing records require no backfill.
+
 ## Employee activity history
 
 Migration `202611190047_employee_activity_history.sql` adds a read-only timeline RPC and indexes for existing task and audit log lookups. It does not copy activity records or require a backfill. Apply the migration before deploying the frontend.
