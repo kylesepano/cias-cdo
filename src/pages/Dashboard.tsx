@@ -48,7 +48,7 @@ export default function Dashboard({user}:{user:Profile}) {
       .order('pinned',{ascending:false}).order('created_at',{ascending:false}).limit(4)),refetchInterval:30_000})
   const workspaces=useMemberWorkspaces(user.id), assignments=useAssignedTasks(user.id)
   const projectActivities=useQuery({queryKey:['project-activities','dashboard'],queryFn:()=>pages<{engagement_id:string;status:string}>((first,last)=>
-    db.rpc('project_activities').select('engagement_id,status').order('id').range(first,last))})
+    db.rpc('project_activities').select('id,engagement_id,status').order('id').range(first,last))})
   const reviewQueue=useQuery({queryKey:['tasks','review-queue',user.id],queryFn:()=>pages<Task>((first,last)=>
     db.from('tasks').select('*').eq('reviewer_id',user.id).in('status',['submitted','under_review']).order('id').range(first,last))})
   const unreadNotices=useQuery({queryKey:['notifications','unread-announcements'],queryFn:async()=>{

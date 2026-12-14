@@ -412,6 +412,7 @@ try {
   await page.getByRole('button',{name:'Open navigation'}).click()
   await page.getByRole('dialog').getByRole('link',{name:'Dashboard'}).click()
   await page.getByRole('heading',{name:new RegExp('Good (morning|afternoon|evening), '+fixtureName)}).waitFor()
+  await page.getByRole('link',{name:/^\d+ Active projects$/}).waitFor()
   await page.getByRole('link',{name:'1 Tasks due today'}).waitFor()
   await page.getByRole('button',{name:'Customize widgets'}).click()
   await page.getByRole('checkbox',{name:'Tasks due today'}).uncheck()
