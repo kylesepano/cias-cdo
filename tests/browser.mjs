@@ -483,6 +483,12 @@ try {
   profileLeave=leaveRequest.data
   await page.goto(app+'/employees')
   await page.getByLabel('Availability date',{exact:true}).fill(availabilityDate.toISODate())
+  const checkCalendarAlignment=async (scope,dateLabel,linkName)=>{
+    const dateBox=await scope.getByLabel(dateLabel,{exact:true}).boundingBox()
+    const linkBox=await scope.getByRole('link',{name:linkName,exact:true}).boundingBox()
+    assert.ok(dateBox && linkBox && Math.abs(dateBox.y-linkBox.y)<=1 && Math.abs(dateBox.height-linkBox.height)<=1)
+  }
+  await checkCalendarAlignment(page,'Availability date','Open calendar for this date')
   await page.getByLabel('Availability',{exact:true}).selectOption('partial_leave')
   await page.getByRole('button',{name:fixtureName,exact:true}).click()
   const employee=page.getByRole('dialog',{name:fixtureName})
@@ -513,6 +519,7 @@ try {
   await employee.getByText('No audit engagements visible',{exact:true}).waitFor()
   await profileViews.getByRole('button',{name:'Schedule',exact:true}).click()
   const employeeSchedule=employee.getByRole('region',{name:'Employee schedule'})
+  await checkCalendarAlignment(employeeSchedule,'Schedule date','Open calendar')
   await employeeSchedule.getByLabel('Schedule date').fill(today)
   await employeeSchedule.getByRole('link',{name:new RegExp(assignedTask.title)}).waitFor()
   await profileViews.getByRole('button',{name:'Accomplishments',exact:true}).click()
@@ -747,7 +754,7 @@ try {
   const reports=chart.getByRole('button',{name:supervisorName,exact:true}).locator('xpath=ancestor::li[1]').locator(':scope > .employee-chart-reports')
   for (const viewport of [{width:1280,height:900},{width:390,height:844}]) {
     await page.setViewportSize(viewport)
-    await reports.getByRole('button',{name:fixtureName,exact:true}).click()
+    await reports.getByRole('button',{name:'View employee: '+fixtureName,exact:true}).click()
     await employee.waitFor()
     await page.keyboard.press('Escape')
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth),false)

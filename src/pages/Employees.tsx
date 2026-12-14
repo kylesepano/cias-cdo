@@ -52,7 +52,7 @@ export function Employees({user}:{user:Profile}) {
     (!filters.employment_classification || person.employment_classification===filters.employment_classification) &&
     (!availabilityFilter || availability.ready && availability.forEmployee(person.id).status===availabilityFilter))
   return <><PageTitle title="Employees" icon={UsersRound} description="Find colleagues and see who they report to."/>
-    <div className="work-filters">
+    <div className="work-filters employee-calendar-controls">
       <Field label="Availability date"><input type="date" aria-label="Availability date" value={date}
         onChange={event=>{if (day(event.target.value).isValid) setDate(event.target.value)}}/></Field>
       <Button asChild size="small"><Link to={'/?from='+date+'&through='+date}>Open calendar for this date</Link></Button>
@@ -90,6 +90,7 @@ export function Employees({user}:{user:Profile}) {
           {availability.ready && <AvailabilityBadge value={availability.forEmployee(person.id)}/>}
         </div></div>
         <div className="actions person-actions">
+          <Button size="small" aria-label={'View employee: '+person.full_name} onClick={()=>setSelection(person.id)}>View employee</Button>
           {person.id!==user.id && <Link className="text-link" to={'/messages?person='+person.id}><MessageSquare size={15}/> Message</Link>}
           <Link className="text-link" to={'/office-simulator?employee='+person.id}
             aria-label={'View '+person.full_name+' in Office Simulator'}><Box size={15}/> View avatar</Link>
@@ -128,6 +129,8 @@ function Organization({people,open,availability}:{people:Employee[];open:(id:str
           {person.division && <small>{person.division}</small>}
         </div>
         {availability && <AvailabilityBadge value={availability(person.id)}/>}
+        <Button size="small" className="employee-chart-view" aria-label={'View employee: '+person.full_name}
+          onClick={()=>open(person.id)}>View employee</Button>
       </div>
       {branches.has(person.id) && branch(branches.get(person.id)!,'employee-chart-reports')}
     </li>)}</ul>

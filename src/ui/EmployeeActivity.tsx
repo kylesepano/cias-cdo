@@ -13,7 +13,7 @@ export function EmployeeSchedule({employeeId,viewerId,date}:{employeeId:string;v
   const [selected,setSelected]=useState(date)
   const {items,error,pending}=useEmployeeSchedule(employeeId,viewerId,{first:selected,last:selected})
   return <section aria-label="Employee schedule" className="stack">
-    <div className="actions">
+    <div className="actions employee-calendar-controls">
       <Field label="Schedule date"><input type="date" aria-label="Schedule date" value={selected}
         onChange={event=>{if (calendarDateFilter(event.target.value,event.target.value)) setSelected(event.target.value)}}/></Field>
       <Button asChild size="small"><Link to={'/?from='+selected+'&through='+selected}>Open calendar</Link></Button>

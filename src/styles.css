@@ -381,6 +381,8 @@ a.record-row:hover,button.record-row:hover { background: #f2f8f6; }
   .calendar-card .fc-list-event-title,.calendar-card .fc-event-title { overflow-wrap: anywhere; }
 }
 .work-filters { margin-bottom: 15px; padding: 10px; border-radius: 12px; border: 1px solid var(--line); background: #f9fcf9; }
+.employee-calendar-controls { align-items: flex-end; }
+.employee-calendar-controls :is(input[type="date"],.button) { min-height: 42px; }
 .event-list-filters .search { flex: 1 1 220px; max-width: 340px; }
 .event-list-head,.event-list-row { display: grid; align-items: center; grid-template-columns: minmax(180px,2fr) minmax(104px,1fr) minmax(74px,.7fr) 175px; gap: 12px; padding: 11px 12px; }
 .event-list-head { border: 1px solid var(--line); border-bottom: 0; border-radius: 10px 10px 0 0; background: #edf4ee; color: var(--muted); font-size: .76rem; font-weight: 720; }
@@ -755,6 +757,7 @@ progress { width: 100%; accent-color: var(--teal); }
 .employee-chart-identity .text-link { text-align: start; overflow-wrap: anywhere; justify-self: start; }
 .employee-chart-identity small { color: var(--muted); overflow-wrap: anywhere; }
 .employee-chart-person .badge { grid-column: 2; justify-self: start; white-space: normal; }
+.employee-chart-view { grid-column: 2; justify-self: start; }
 .employee-chart + .employee-chart-unassigned { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
 .employee-chart-grid { display: grid; grid-template-columns: repeat(auto-fill,minmax(min(100%,13rem),1fr)); gap: 10px; }
 .employee-chart-grid li { display: flex; }
