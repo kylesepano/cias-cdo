@@ -565,12 +565,13 @@ progress { width: 100%; accent-color: var(--teal); }
 .chat-message-highlighted { outline: 2px solid var(--teal); outline-offset: 2px; }
 .chat-mention-picker { display: grid; gap: 6px; padding: 8px; border: 1px solid var(--line); border-radius: 8px; }
 .chat-preview { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.chat-options { padding: 8px 12px; display: flex; flex-wrap: wrap; gap: 6px; border-bottom: 1px solid var(--line); }
+.chat-options { padding: 8px 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; border-bottom: 1px solid var(--line); }
 .chat-date { align-self: center; color: var(--muted); font-size: .75rem; }
 .chat-message-group { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; width: 100%; }
 .chat-chrome { min-width: 0; }
-.chat-options form { max-width: 100%; }
-.chat-options input { width: min(14rem,100%); }
+.chat-options form { flex: 0 1 21rem; min-width: 0; max-width: 100%; flex-wrap: nowrap; }
+.chat-options form input { flex: 1 1 8rem; width: auto; min-width: 0; }
+.chat-options form .button { flex: none; }
 .completion-history > li { display: grid; justify-content: stretch; align-items: start; gap: 5px; }
 .completion-history .badge { justify-self: start; }
 .event-announcement-feed { border-block-start: 1px solid var(--line); padding-block-start: 12px; }
