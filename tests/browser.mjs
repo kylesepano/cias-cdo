@@ -45,7 +45,7 @@ try {
   const series=await service.from('calendar_events').insert({
     title:'QA recurring calendar '+token,category_id:'activity',
     starts_at:DateTime.now().setZone('Asia/Manila').startOf('day').plus({hours:16,minutes:50}).toISO(),
-    rrule:'FREQ=WEEKLY', owner_id:id,visibility:'office',
+    rrule:'FREQ=WEEKLY', owner_id:id,visibility:'office',public_calendar:true,
   }).select('id,title').single()
   assert.equal(series.error,null,series.error?.message)
   recurringEvent=series.data
@@ -99,11 +99,15 @@ try {
   await page.getByRole('button',{name:'List',exact:true}).click()
   const recurring=page.getByRole('checkbox',{name:'Show recurring events'})
   assert.equal(await recurring.isChecked(),true)
-  await page.getByText('No events in this period.',{exact:true}).waitFor()
-  assert.equal(await page.getByText(recurringEvent.title,{exact:true}).count(),0)
+  await page.getByText(recurringEvent.title,{exact:true}).first().waitFor()
+  await recurring.uncheck()
+  await page.getByText(recurringEvent.title,{exact:true}).first().waitFor({state:'hidden'})
+  await recurring.check()
   assert.equal(await page.getByText(privateEvent.title,{exact:true}).count(),0)
+  assert.equal(await page.getByText(sharedEvent.title,{exact:true}).count(),0)
   const restRequests=requests.filter(url=>url.startsWith(status.API_URL+'/rest/v1/'))
-  assert.deepEqual([...new Set(restRequests)],[status.API_URL+'/rest/v1/rpc/public_office_information'])
+  assert.deepEqual([...new Set(restRequests.map(url=>new URL(url).pathname))].sort(),
+    ['/rest/v1/rpc/public_calendar_events','/rest/v1/rpc/public_office_information'])
   await page.getByRole('button',{name:'Month',exact:true}).click()
   await screenshot('calendar-home')
   await signIn(starter)

@@ -78,11 +78,15 @@ try {
     if (url.startsWith(status.API_URL+'/rest/v1/')) publicRequests.add(new URL(url).pathname)
   })
   for (const [path] of [...routes,['/administration'],['/office-simulator'],['/projects/'+privateProject.id]]) {
-    await navigate(visitor,path)
+    const [calendarResponse]=await Promise.all([
+      visitor.waitForResponse(response=>response.url().startsWith(status.API_URL+'/rest/v1/rpc/public_calendar_events?')),
+      navigate(visitor,path),
+    ])
+    assert.ok(calendarResponse.ok(),path)
     await heading(visitor,'Sign in to CIAS').waitFor()
     assert.equal(await visitor.locator('.app-shell').count(),0,path)
   }
-  assert.deepEqual([...publicRequests],['/rest/v1/rpc/public_office_information'])
+  assert.deepEqual([...publicRequests].sort(),['/rest/v1/rpc/public_calendar_events','/rest/v1/rpc/public_office_information'])
   await visitor.close()
 
   const staff=await signedInPage(browser,employee)

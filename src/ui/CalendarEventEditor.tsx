@@ -15,6 +15,9 @@ export function EventEditor({event,user,categories,close,duplicate=false}:{event
   const [days,setDays] = useState(parts.BYDAY?.split(',') || [])
   const [allDay,setAllDay] = useState(event?.all_day || false)
   const [visibility,setVisibility] = useState(event?.visibility || (can(user,'calendar:manage') ? 'office' : 'private'))
+  const [category,setCategory] = useState(event?.category_id || 'activity')
+  const [publish,setPublish] = useState(!duplicate && Boolean(event?.public_calendar))
+  const canPublish=can(user,'calendar:manage') && visibility==='office' && category!=='birthday' && category!=='leave'
   const people = useDirectory()
   const engagements = useCalendarWorkspaces()
   const existing = useQuery({queryKey:['event_attendees',event?.id],enabled:!!event,
@@ -38,6 +41,7 @@ export function EventEditor({event,user,categories,close,duplicate=false}:{event
     await rpc('save_event',{target,data:{title:data.title,description:data.description,location:data.location,
       meeting_url:data.meeting_url,category_id:data.category_id,...schedule,
       attendance_required:data.attendance_required==='required',attendance_instructions:data.attendance_instructions,
+      ...(can(user,'calendar:manage') ? {public_calendar:canPublish && publish} : {}),
       visibility,engagement_id:visibility==='engagement' ? data.engagement_id : null},
       attendees:visibility==='private' ? [] : attendees})
     return true
@@ -50,10 +54,14 @@ export function EventEditor({event,user,categories,close,duplicate=false}:{event
   return <Dialog title={duplicate ? 'Duplicate event' : event ? event.rrule ? 'Edit event series' : 'Edit event' : 'New event'} close={close}>
     <form className="form-grid" onChange={()=>setConflicts(null)} onSubmit={e => { e.preventDefault(); action.mutate(values(e.currentTarget),{onSuccess:saved=>{if (saved) close()}}) }}>
       <Field label="Title" wide><input name="title" required maxLength={160} defaultValue={duplicate ? (event?.title ?? '').slice(0,153)+' (copy)' : event?.title}/></Field>
-      <Field label="Category"><select name="category_id" defaultValue={event?.category_id || 'activity'}>{categories.filter(c => c.id!=='leave').map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>
+      <Field label="Category"><select name="category_id" value={category} onChange={e=>setCategory(e.target.value)}>{categories.filter(c => c.id!=='leave').map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>
       <Field label="Visibility"><select value={visibility} onChange={e=>setVisibility(e.target.value)}>
         <option value="private">Private</option>{can(user,'calendar:manage') && <><option value="office">Office</option><option value="selected">Selected employees</option></>}
         {can(user,'engagement:create') && <option value="engagement">Engagement members</option>}</select></Field>
+      {canPublish && <div className="wide">
+        <label className="check"><input type="checkbox" checked={publish} onChange={e=>setPublish(e.target.checked)}/> Show on signed-out calendar</label>
+        <p className="muted">Anyone can see the event title and scheduled dates and times.</p>
+      </div>}
       {visibility==='engagement' && (engagements.isPending ? <div className="wide"><Busy/></div> : <Field label="Engagement" wide><select name="engagement_id" required defaultValue={event?.engagement_id || ''}>
         <option value="" disabled>Choose an engagement</option>{engagements.data?.map(item => <option value={item.id} key={item.id}>{item.title}</option>)}</select></Field>)}
       <label className="check wide"><input type="checkbox" checked={allDay} onChange={e=>setAllDay(e.target.checked)}/> All-day event</label>

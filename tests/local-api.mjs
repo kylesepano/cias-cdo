@@ -831,6 +831,18 @@ test('Supabase Auth, direct API RLS, and persisted CIAS workflows',async t=>{
       assert.equal((await ok(rows(member.api,'calendar_events').eq('id',event)))[0].rrule,'FREQ=WEEKLY;BYDAY=FR')
       assert.equal((await rpc(head.api,'event_history',{target:event}))[0].action,'occurrence cancelled')
       assert.deepEqual(await rpc(member.api,'event_history',{target:event}),[])
+      const guest=client()
+      const publicEvents=()=>rpc(guest,'public_calendar_events',{period_start:'2026-12-01T00:00:00+08:00',period_end:'2027-01-01T00:00:00+08:00'})
+      assert.ok(!(await publicEvents()).some(item=>item.id===event))
+      const published={...input,public_calendar:true,description:'Staff instructions',meeting_url:'https://example.com/staff'}
+      assert.equal((await member.api.rpc('save_event',{target:null,data:{...published,visibility:'private'},attendees:[]})).error?.code,'42501')
+      await rpc(head.api,'save_event',{target:event,data:published,attendees:[member.id]})
+      const visible=(await publicEvents()).find(item=>item.id===event)
+      assert.deepEqual(Object.keys(visible).sort(),['all_day','category_id','color','ends_at','exceptions','id','rrule','starts_at','title'])
+      assert.equal(visible.exceptions[0].cancelled,true)
+      assert.ok((await guest.from('calendar_events').select('description').eq('id',event)).error)
+      await rpc(head.api,'save_event',{target:event,data:{...published,public_calendar:false},attendees:[member.id]})
+      assert.ok(!(await publicEvents()).some(item=>item.id===event))
       const csvRow={...input,title:'Imported '+prefix}
       assert.equal(await rpc(head.api,'import_events',{records:[csvRow,csvRow]}),1)
       assert.equal(await rpc(head.api,'import_events',{records:[csvRow]}),0)

@@ -371,7 +371,7 @@ a.record-row:hover,button.record-row:hover { background: #f2f8f6; }
 .calendar-day-agenda h3 { margin: 0 0 7px; }
 .calendar-day-agenda ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .calendar-agenda-event { display: grid; width: 100%; grid-template-columns: 4px minmax(0,1fr); gap: 8px; align-items: stretch; text-align: left; min-height: 44px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px; }
-.calendar-agenda-event:hover { background: #eef7f4; }
+button.calendar-agenda-event:hover { background: #eef7f4; }
 .calendar-agenda-event > span:first-child { border-radius: 4px; }
 .calendar-agenda-event strong,.calendar-agenda-event small { display: block; }
 .calendar-agenda-event strong { overflow-wrap: anywhere; font-size: .83rem; }

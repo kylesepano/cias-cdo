@@ -1,5 +1,9 @@
 # Database changes
 
+## Signed-out calendar
+
+Migration `202611190065_public_calendar.sql` adds an opt-in publication flag to office events and a public read function that returns event titles, category colors, recurrence information, and schedule exceptions. Existing events are unpublished. Apply the migration before deploying the signed-out calendar.
+
 ## Personal account activity
 
 Migration `202611190063_personal_account_activity.sql` adds a read-only function over existing account audit entries. It uses the current activity log index and adds no tables or records. Apply migration 063 before deploying the updated frontend.

@@ -205,12 +205,13 @@ export function CalendarBoard({items,onRangeChange,onSelect,colorFor,initialView
     {compactMonth && <section className="calendar-day-agenda" aria-label="Selected day agenda">
       <h3 aria-live="polite">{day(selectedDate).toFormat('EEEE, MMMM d')}</h3>
       {agendaItems.length ? <ul>
-        {agendaItems.map(item=><li key={item.id}>
-          <button type="button" className="calendar-agenda-event" onClick={()=>onSelect?.(item)}>
-            <span aria-hidden="true" style={{backgroundColor:color(item)}}/>
-            <span><strong>{item.title}</strong><small>{eventTime(item,selectedDate)}</small></span>
-          </button>
-        </li>)}
+        {agendaItems.map(item=>{
+          const content=<><span aria-hidden="true" style={{backgroundColor:color(item)}}/>
+            <span><strong>{item.title}</strong><small>{eventTime(item,selectedDate)}</small></span></>
+          return <li key={item.id}>{onSelect ?
+            <button type="button" className="calendar-agenda-event" onClick={()=>onSelect(item)}>{content}</button> :
+            <div className="calendar-agenda-event">{content}</div>}</li>
+        })}
       </ul> : <p className="muted">No events on this date.</p>}
     </section>}
   </Card>

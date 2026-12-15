@@ -7,7 +7,7 @@ export const useCategories = () => useQuery({
   queryFn:() => unwrap<Category[]>(db.from('event_categories').select('*').order('sort_order')),
 })
 
-export const calendarMutationKeys = ['calendar_events','event_exceptions','event_attendees','event_rsvps','event_history','event_announcements','notifications','reports']
+export const calendarMutationKeys = ['calendar_events','public_calendar_events','event_exceptions','event_attendees','event_rsvps','event_history','event_announcements','notifications','reports']
 
 export const canEditCalendarEvent = (user:Profile,event:EventRow) => !event.managed_leave &&
   (event.owner_id===user.id || event.visibility==='office' && can(user,'calendar:manage'))
