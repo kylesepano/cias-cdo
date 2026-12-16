@@ -535,6 +535,7 @@ progress { width: 100%; accent-color: var(--teal); }
 .chat-search { padding: 14px 12px 10px; position: sticky; top: 0; background: #f8fbf8; z-index: 1; }
 .chat-search h2 { font-size: .95rem; margin: 0 0 8px 2px; font-weight: 750; }
 .chat-search .search { width: 100%; }
+.chat-search > .check { margin-top: 10px; }
 .chat-list { border-right: 1px solid var(--line); overflow-y: auto; background: #f8fbf8; }
 .chat-link { display: flex; align-items: center; gap: 8px; width: calc(100% - 16px); margin: 3px 8px; padding: 9px 10px; border: 1px solid transparent; border-radius: 10px; text-align: left; }
 .chat-link:hover { background: #edf5ed; }
