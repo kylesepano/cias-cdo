@@ -149,7 +149,7 @@ export default function Inventory({user}:{user:Profile}) {
         </button>)}
       </div> : <p className="muted">No categories of this type.</p>}
     </section>
-    <Card title={selectedCategory ?? allItemsLabel} description={supplyCount(visible.length)}
+    <Card title={selectedCategory ?? allItemsLabel} description={supplyCount(visible.length)} className="inventory-items-panel"
       action={editable && selectedCategory && <Button size="small" onClick={()=>openCategoryForm({id:categoryId,name:selectedCategory,track_equipment:trackedCategories.has(categoryId)})}>
         <Pencil size={14}/> Edit category
       </Button>}>
@@ -159,30 +159,36 @@ export default function Inventory({user}:{user:Profile}) {
         {query && <Button size="small" onClick={()=>setSearch('')}>Clear search</Button>}
       </div>
       <ErrorText issue={adjustStock.error}/>
-      {visible.length ? <PaginatedRows key={categoryType+'|'+categoryId+'|'+query} rows={visible} label="Supplies">{rows=><ul className="inventory-stock" aria-label="Supplies">{rows.map(item=>{
+      {visible.length ? <PaginatedRows key={categoryType+'|'+categoryId+'|'+query} rows={visible} label="Supplies">{rows=><>
+        <div className="inventory-column-head" aria-hidden="true"><span>Item details</span><span>Available stock</span><span>Actions</span></div>
+        <ul className="inventory-stock inventory-stock-main" aria-label="Supplies">{rows.map(item=>{
         const units=activeUnits.get(item.id) ?? []
         const isEquipment=trackedCategories.has(item.category_id) || equipmentItems.has(item.id)
         return <li key={item.id}>
-        <span className="inventory-category-icon"><Box size={17} aria-hidden="true"/></span>
-        <div className="inventory-item-name"><strong>{item.name}</strong>{!selectedCategory && <small>{categoryNames.get(item.category_id)}</small>}
-          {isEquipment && <small>Assigned to: {[...new Set(units.map(unit=>employeeName(unit.assigned_to)))].join(', ') || 'Unassigned'}</small>}
-          {item.description && <small>Description: {item.description}</small>}
-          {item.remarks && <small>Remarks: {item.remarks}</small>}
+        <div className="inventory-item-details">
+          <span className="inventory-category-icon"><Box size={17} aria-hidden="true"/></span>
+          <div className="inventory-item-name"><strong>{item.name}</strong><small>{categoryNames.get(item.category_id)}</small>
+            {isEquipment && <small className="inventory-assignee">Assigned to {[...new Set(units.map(unit=>employeeName(unit.assigned_to)))].join(', ') || 'Unassigned'}</small>}
+            {item.description && <p className="inventory-description">{item.description}</p>}
+            {item.remarks && <small className="inventory-remarks">Remarks · {item.remarks}</small>}
+            {needsReorder(item) && <span className="badge inventory-reorder-badge">Reorder needed</span>}
+            {!isEquipment && item.quantity===0 && !needsReorder(item) && <span className="badge">Out of stock</span>}
+          </div>
         </div>
-        <div className="inventory-quantity"><strong>{quantityFormat.format(equipmentItems.has(item.id) ? units.length : item.quantity)}</strong><small>{item.unit}</small>
-          {needsReorder(item) && <small className="inventory-empty-stock">Reorder needed</small>}
-          {!isEquipment && item.quantity===0 && <small className="inventory-empty-stock">Out of stock</small>}</div>
+        <div className="inventory-stock-cell">
+          <div className="inventory-quantity"><strong>{quantityFormat.format(equipmentItems.has(item.id) ? units.length : item.quantity)}</strong><small>{item.unit}</small></div>
+          {editable && !isEquipment && <div className="inventory-stepper" role="group" aria-label={'Adjust stock for '+item.name}>
+          <Button size="icon" aria-label={'Remove one unit of '+item.name} disabled={adjustStock.isPending || item.quantity<1}
+            onClick={()=>adjustStock.mutate({target:item.id,change:-1})}><Minus size={16} aria-hidden="true"/></Button>
+          <Button size="icon" aria-label={'Add one unit of '+item.name} disabled={adjustStock.isPending || item.quantity>9999999998.99}
+            onClick={()=>adjustStock.mutate({target:item.id,change:1})}><Plus size={16} aria-hidden="true"/></Button>
+          </div>}
+        </div>
         <div className="inventory-stock-actions">
           {isEquipment && <Button size="small" onClick={()=>setEquipmentItem(item)}>
             {editable ? (units.some(unit=>unit.assigned_to) ? 'Reassign' : 'Assign') : 'View equipment'}
           </Button>}
           {editable && <>
-          {!isEquipment && <>
-          <Button size="icon" aria-label={'Remove one unit of '+item.name} disabled={adjustStock.isPending || item.quantity<1}
-            onClick={()=>adjustStock.mutate({target:item.id,change:-1})}><Minus size={16} aria-hidden="true"/></Button>
-          <Button size="icon" aria-label={'Add one unit of '+item.name} disabled={adjustStock.isPending || item.quantity>9999999998.99}
-            onClick={()=>adjustStock.mutate({target:item.id,change:1})}><Plus size={16} aria-hidden="true"/></Button>
-          </>}
           <Button size="small" aria-label={'Edit '+item.name} onClick={()=>openItemForm(item)}><Pencil size={14}/> Edit</Button>
           {!equipmentItems.has(item.id) && <Button variant="danger" size="icon" aria-label={'Delete '+item.name} title="Delete item" onClick={()=>{
             deleteSupply.reset()
@@ -190,7 +196,7 @@ export default function Inventory({user}:{user:Profile}) {
           }}><Trash2 size={16} aria-hidden="true"/></Button>}
           </>}
         </div>
-      </li>})}</ul>}</PaginatedRows> : <Empty title={query ? 'No items match your search' : selectedCategory ? 'No active items in this category' : 'No active items yet'}/>}
+      </li>})}</ul></>}</PaginatedRows> : <Empty title={query ? 'No items match your search' : selectedCategory ? 'No active items in this category' : 'No active items yet'}/>}
     </Card>
   </div> : <Card><Empty title="No inventory categories yet"/></Card>)}
   {categoryForm && <Dialog title={categoryToEdit ? 'Edit category' : 'Add category'} close={()=>{if (!categoryBusy) setCategoryForm(null)}}>
