@@ -552,9 +552,11 @@ progress { width: 100%; accent-color: var(--teal); }
 .inventory-quantity { text-align: end; }
 .inventory-quantity strong { font-size: 1.08rem; font-variant-numeric: tabular-nums; }
 .inventory-quantity .inventory-empty-stock { font-weight: 700; }
+.inventory-stock-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 5px; }
 @media (max-width: 480px) {
-  .inventory-stock > li { grid-template-columns: minmax(0,1fr) minmax(0,5.25rem) auto; gap: 8px; }
+  .inventory-stock > li { grid-template-columns: minmax(0,1fr) minmax(0,5.25rem); gap: 8px; }
   .inventory-stock > li > .inventory-category-icon { display: none; }
+  .inventory-stock-actions { grid-column: 1 / -1; justify-self: end; }
 }
 .chat-list { border-right: 1px solid var(--line); overflow-y: auto; background: #f8fbf8; }
 .chat-link { display: flex; align-items: center; gap: 8px; width: calc(100% - 16px); margin: 3px 8px; padding: 9px 10px; border: 1px solid transparent; border-radius: 10px; text-align: left; }
