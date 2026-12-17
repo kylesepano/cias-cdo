@@ -7,6 +7,7 @@ import { account,can,capabilities,day,db,downloadCsv,now,pretty,rpc,unwrap,useAc
 import { Avatar,Busy,Button,Card,Dialog,Empty,ErrorText,Field,PageTitle,Status } from '../ui/controls'
 import { useConfirmation } from '../ui/Confirmation'
 import { WorkspaceDataReset } from '../ui/WorkspaceDataReset'
+import { PaginatedRows } from '../ui/Pagination'
 import { NotificationList } from '../ui/NotificationList'
 import { NotificationPreferences } from '../ui/NotificationPreferences'
 import { useUnreadNotificationCount } from '../notification-data'
@@ -137,8 +138,8 @@ function OfficeReports({user,range}:{user:Profile;range:ReportPeriod}) {
   const draft=useQuery({queryKey:['reports','draft',person,range],queryFn:()=>rpc<ApprovedTask[]>('accomplishment_draft',{staff_id:person,...range})})
   return <><Card title="Office report" icon={FileText} description="Assignments, approved leave, and engagement records by date."
     action={<Button onClick={()=>downloadCsv(report.data || [],'cias-report.csv')} disabled={!report.data?.length}><Download size={17}/> Export CSV</Button>}>
-    <ErrorText issue={report.error}/>{report.isPending ? <Busy/> : report.data?.length ? <div className="table-wrap"><table><thead><tr><th>Type</th><th>Record</th><th>Date</th><th>Status</th></tr></thead>
-      <tbody>{report.data.map((row,i)=><tr key={i}><td>{row.kind}</td><td>{row.reference}</td><td>{pretty(row.record_date)}</td><td><Status status={row.status}/></td></tr>)}</tbody></table></div> : <Empty title="No records in this period"/>}
+    <ErrorText issue={report.error}/>{report.isPending ? <Busy/> : report.data?.length ? <PaginatedRows key={range.from_date+'|'+range.to_date} rows={report.data} label="Office report">{rows=><div className="table-wrap"><table><thead><tr><th>Type</th><th>Record</th><th>Date</th><th>Status</th></tr></thead>
+      <tbody>{rows.map((row,i)=><tr key={i}><td>{row.kind}</td><td>{row.reference}</td><td>{pretty(row.record_date)}</td><td><Status status={row.status}/></td></tr>)}</tbody></table></div>}</PaginatedRows> : <Empty title="No records in this period"/>}
   </Card>
   <Card title="Employee task records" icon={UsersRound} description="Approved tasks you have permission to see in the selected period."
     action={<Button size="small" disabled={!draft.data?.length} onClick={()=>downloadCsv((draft.data || []).map(row=>({
@@ -147,11 +148,11 @@ function OfficeReports({user,range}:{user:Profile;range:ReportPeriod}) {
     <div className="compact-form"><Field label="Employee"><select value={person} onChange={e=>setPerson(e.target.value)}>
       {(people.data || [user]).map(employee=><option key={employee.id} value={employee.id}>{employee.full_name}</option>)}</select></Field></div>
     <ErrorText issue={draft.error || people.error}/>
-    {draft.isPending ? <Busy/> : draft.data?.length ? <div className="table-wrap"><table>
+    {draft.isPending ? <Busy/> : draft.data?.length ? <PaginatedRows key={person+'|'+range.from_date+'|'+range.to_date} rows={draft.data} label="Employee task records">{rows=><div className="table-wrap"><table>
       <thead><tr><th>Approved task</th><th>Engagement</th><th>Work completed</th><th>Approval date</th><th>Review note</th></tr></thead>
-      <tbody>{draft.data.map((row,i)=><tr key={i}><td>{row.task_title}</td><td>{row.engagement_code || '—'}</td><td>{pretty(row.completed_on)}</td><td>{pretty(row.approved_on)}</td>
+      <tbody>{rows.map((row,i)=><tr key={i}><td>{row.task_title}</td><td>{row.engagement_code || '—'}</td><td>{pretty(row.completed_on)}</td><td>{pretty(row.approved_on)}</td>
         <td className="preserve">{row.approval_note || '—'}</td></tr>)}</tbody>
-    </table></div> : <Empty title="No visible approved tasks in this period"/>}
+    </table></div>}</PaginatedRows> : <Empty title="No visible approved tasks in this period"/>}
   </Card></>
 }
 
@@ -226,9 +227,9 @@ export function Administration({user}:{user:Profile}) {
       <OfficeInformationSettings userId={user.id}/>
       <Card title="Staff accounts" icon={UsersRound} description="System roles and office capabilities are assigned independently.">
         {createdUsername && <p className="badge completed" role="status">Account created for <strong>{createdUsername}</strong></p>}
-        <ErrorText issue={roster.error || update.error}/>{roster.isPending ? <Busy/> : <div className="table-wrap"><table>
+        <ErrorText issue={roster.error || update.error}/>{roster.isPending ? <Busy/> : <PaginatedRows rows={roster.data?.accounts ?? []} label="Staff accounts">{rows=><div className="table-wrap"><table>
           <thead><tr><th>Name</th><th>Username</th><th>System role</th><th>Account status</th><th>Actions</th></tr></thead><tbody>
-          {roster.data?.accounts.map(person=><tr key={person.id}><td><strong>{person.full_name}</strong><small>{person.designation}</small></td><td>{person.username}</td>
+          {rows.map(person=><tr key={person.id}><td><strong>{person.full_name}</strong><small>{person.designation}</small></td><td>{person.username}</td>
             <td>{person.system_role}{person.admin_slot ? ' '+person.admin_slot : ''}</td><td>{person.active ? person.must_change_password ? 'First sign-in pending' : 'Active' : 'Deactivated'}</td>
             <td><div className="actions">{person.system_role!=='superadmin' && <><Button size="small" onClick={()=>{update.reset();setEditing(person)}}>Access</Button>
               <Button size="small" onClick={()=>confirm({
@@ -243,7 +244,7 @@ export function Administration({user}:{user:Profile}) {
                 detail:<><strong>{person.full_name}</strong> will be signed out of CIAS on every device.</>,
                 action:'Revoke sessions',danger:true,onConfirm:()=>update.mutate({action:'revoke',id:person.id}),
               })}>Revoke sessions</Button></div></td>
-          </tr>)}</tbody></table></div>}
+          </tr>)}</tbody></table></div>}</PaginatedRows>}
       </Card>
       <AdministrationActivityLog userId={user.id} accounts={roster.data?.accounts}/>
       <WorkspaceDataReset/>

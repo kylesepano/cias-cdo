@@ -752,7 +752,7 @@ progress { width: 100%; accent-color: var(--teal); }
 .calendar-range-filter .error { width: 100%; }
 .calendar-range-status { margin-bottom: 10px; }
 .activity-log-filter select { max-width: 100%; font-size: .85rem; }
-.activity-log-pagination { margin-top: 12px; }
+.table-pagination { margin-top: 12px; justify-content: flex-end; }
 
 .project-timeline-track > .milestone-marker {
   width: 10px;
@@ -808,7 +808,7 @@ progress { width: 100%; accent-color: var(--teal); }
   body:has(.leave-summary-print) :is(.sidebar,.topbar,.skip-link) { display: none !important; }
   body:has(.leave-summary-print) #workspace-content > :not(.leave-summary) { display: none !important; }
   body:has(.leave-summary-print) :is(.app-shell,.workspace,#workspace-content) { display: block; margin: 0; padding: 0; width: auto; max-width: none; }
-  .leave-summary :is(.card-heading,.leave-summary-filters,.leave-summary-more) { display: none !important; }
+  .leave-summary :is(.card-heading,.leave-summary-filters,.table-pagination) { display: none !important; }
   .leave-summary .card { padding: 0; margin: 0; border: 0; box-shadow: none; }
   .leave-summary-print { display: block; margin: 0; }
   .leave-summary-print *, .leave-summary .card { background: white !important; color: black !important; }

@@ -6,17 +6,16 @@ import { calendarDateFilter } from '../calendar-range'
 import { db, now, pretty, values, type Person } from '../data'
 import { hoursLabel, timeLabel, type LeaveRequest, type LeaveType } from '../leave-data'
 import { Busy, Button, Card, Empty, ErrorText, Field } from './controls'
+import { PaginatedRows } from './Pagination'
 
 type SummaryRow = Pick<LeaveRequest,'id'|'requester_id'|'type_id'|'starts_on'|'ends_on'|'status'|'credit_minutes'|'start_minute'|'cancellation_requested_at'>
 const statuses = [['pending','Pending'],['approved','Approved'],['declined','Denied'],['cancelled','Cancelled']] as const
 type Filters = {first:string; last:string; employee:string; type:string; status:string}
-const pageSize=20
 
 export function LeaveSummary({viewerId,people,types}:{viewerId:string;people:Person[];types:LeaveType[]}) {
   const [filters,setFilters]=useState<Filters>(()=>({
     first:now().startOf('month').toISODate()!,last:now().endOf('month').toISODate()!,employee:'',type:'',status:'',
   }))
-  const [limit,setLimit]=useState(pageSize)
   const [invalid,setInvalid]=useState(false)
   const [printing,setPrinting]=useState(false)
   const summary=useQuery({
@@ -61,7 +60,6 @@ export function LeaveSummary({viewerId,people,types}:{viewerId:string;people:Per
         setInvalid(!range)
         if (range) {
           setFilters({...range,employee:input.employee,type:input.type,status:input.status})
-          setLimit(pageSize)
         }
       }}>
         <Field label="Leave from"><input name="first" type="date" defaultValue={filters.first} required/></Field>
@@ -91,9 +89,9 @@ export function LeaveSummary({viewerId,people,types}:{viewerId:string;people:Per
           {totals.map(item=><span className="badge" key={item.label}>{item.label} {item.count}</span>)}
         </div>
         <p className="muted">Requests are included when their leave dates overlap the selected period. Credit amounts are for each full request.</p>
-        <div className="table-wrap"><table aria-label="Leave summary requests">
+        <PaginatedRows key={JSON.stringify(filters)} rows={rows} label="Leave summary" showAll={printing}>{pageRows=><div className="table-wrap"><table aria-label="Leave summary requests">
           <thead><tr><th>Employee</th><th>Leave type</th><th>Leave dates</th><th>Status</th><th>Request credit</th></tr></thead>
-          <tbody>{(printing ? rows : rows.slice(0,limit)).map(row=><tr key={row.id}>
+          <tbody>{pageRows.map(row=><tr key={row.id}>
             <td>{employeeName(row.requester_id)}</td><td>{typeName(row.type_id)}</td>
             <td>{pretty(row.starts_on)}{row.ends_on!==row.starts_on && ' to '+pretty(row.ends_on)}
               {row.start_minute!=null && row.credit_minutes!=null &&
@@ -101,8 +99,7 @@ export function LeaveSummary({viewerId,people,types}:{viewerId:string;people:Per
             <td>{statusName(row.status)}{row.cancellation_requested_at && <small>Awaiting cancellation</small>}</td>
             <td>{row.credit_minutes==null ? 'Unavailable' : hoursLabel(row.credit_minutes)}</td>
           </tr>)}</tbody>
-        </table></div>
-        {!printing && rows.length>limit && <Button className="leave-summary-more" onClick={()=>setLimit(limit+pageSize)}>Show more requests</Button>}
+        </table></div>}</PaginatedRows>
       </section> : <Empty title="No leave requests match these filters"/>)}
     </Card>
   </div>

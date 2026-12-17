@@ -9,6 +9,7 @@ import { calendarDateFilter,type CalendarDateFilter } from '../calendar-range'
 import { db,pretty,rpc,unwrap,useDirectory,values,type Profile } from '../data'
 import { Busy,Button,Card,Dialog,Empty,ErrorText,Field,Status } from './controls'
 import { AccomplishmentHistory,accomplishmentHistoryKey } from './AccomplishmentHistory'
+import { PaginatedRows } from './Pagination'
 
 const reviewStatuses=['submitted','under_review','approved'] as const
 type ReviewStatus = typeof reviewStatuses[number]
@@ -103,13 +104,13 @@ export function AccomplishmentReviewQueue({user}:{user:Profile}) {
           {reportStatusNames[key]} <span className="badge">{counts[key]}</span>
         </button>)}
       </div>
-      {visibleReports.length ? <div className="record-list">
-      {visibleReports.map(entry=><button type="button" className="record-row task-row" onClick={()=>setSelected(entry)}
+      {visibleReports.length ? <PaginatedRows key={status+'|'+periodScope} rows={visibleReports} label="Reports assigned to me">{rows=><div className="record-list">
+      {rows.map(entry=><button type="button" className="record-row task-row" onClick={()=>setSelected(entry)}
         key={[entry.owner_id,entry.period_start,entry.period_end].join('/')}>
         <div><strong>{employeeName(entry.owner_id)}</strong>
           <small>{periodLabel(reportPeriod(entry))}</small></div><Status status={entry.status}/>
       </button>)}
-    </div> : <Empty title={range || status!=='all' ? 'No reports match the selected filters' : 'No reports assigned to you'}/>}
+    </div>}</PaginatedRows> : <Empty title={range || status!=='all' ? 'No reports match the selected filters' : 'No reports assigned to you'}/>}
     </>}
     {linkedOwner!==null ? <LinkedReview ownerId={linkedOwner} range={linkedRange} viewerId={user.id} close={()=>{
       const next=new URLSearchParams(params)

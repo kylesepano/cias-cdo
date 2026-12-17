@@ -5,6 +5,7 @@ import { pages } from '../calendar-data'
 import { can, db, rpc, useAction, useDirectory, values, type Profile } from '../data'
 import { Busy, Button, Card, Dialog, Empty, ErrorText, Field, PageTitle } from '../ui/controls'
 import { useConfirmation } from '../ui/Confirmation'
+import { PaginatedRows } from '../ui/Pagination'
 
 type Category = {id:string;name:string;track_equipment:boolean}
 type Supply = {id:string;category_id:string;name:string;unit:string;quantity:number;updated_at:string;description:string;remarks:string}
@@ -93,13 +94,13 @@ export default function Inventory({user}:{user:Profile}) {
   </PageTitle>
   <ErrorText issue={categories.error || items.error || equipment.error}/>
   {categories.isPending || items.isPending || equipment.isPending ? <Busy/> : showArchive ? <Card title="Returned equipment">
-    {archived.length ? <ul className="simple-list">{archived.map(unit=>{
+    {archived.length ? <PaginatedRows rows={archived} label="Returned equipment">{rows=><ul className="simple-list">{rows.map(unit=>{
       const item=allItems.find(record=>record.id===unit.item_id)
       return <li key={unit.id}><div><strong>{item?.name}</strong><small>{unit.serial_number || 'No serial number'}</small>
         <small>Last assignment: {employeeName(unit.assigned_to)}</small>
         {item?.description && <small>Description: {item.description}</small>}{item?.remarks && <small>Remarks: {item.remarks}</small>}
       </div><small>Returned {new Date(unit.returned_at!).toLocaleDateString(undefined,{timeZone:'Asia/Manila'})}</small></li>
-    })}</ul> : <Empty title="No returned equipment"/>}
+    })}</ul>}</PaginatedRows> : <Empty title="No returned equipment"/>}
   </Card> : categories.isSuccess && items.isSuccess && equipment.isSuccess && (categories.data.length ? <div className="stack">
     <section aria-labelledby="inventory-categories-title">
       <h2 className="inventory-section-title" id="inventory-categories-title">Categories</h2>
@@ -126,7 +127,7 @@ export default function Inventory({user}:{user:Profile}) {
         {query && <Button size="small" onClick={()=>setSearch('')}>Clear search</Button>}
       </div>
       <ErrorText issue={adjustStock.error}/>
-      {visible.length ? <ul className="inventory-stock" aria-label="Supplies">{visible.map(item=>{
+      {visible.length ? <PaginatedRows key={categoryId+'|'+query} rows={visible} label="Supplies">{rows=><ul className="inventory-stock" aria-label="Supplies">{rows.map(item=>{
         const units=activeUnits.get(item.id) ?? []
         const isEquipment=trackedCategories.has(item.category_id) || equipmentItems.has(item.id)
         return <li key={item.id}>
@@ -156,7 +157,7 @@ export default function Inventory({user}:{user:Profile}) {
           }}><Trash2 size={16} aria-hidden="true"/></Button>}
           </>}
         </div>
-      </li>})}</ul> : <Empty title={query ? 'No items match your search' : selectedCategory ? 'No active items in this category' : 'No active items yet'}/>}
+      </li>})}</ul>}</PaginatedRows> : <Empty title={query ? 'No items match your search' : selectedCategory ? 'No active items in this category' : 'No active items yet'}/>}
     </Card>
   </div> : <Card><Empty title="No inventory categories yet"/></Card>)}
   {categoryForm && <Dialog title={categoryToEdit ? 'Edit category' : 'Add category'} close={()=>{if (!categoryBusy) setCategoryForm(null)}}>

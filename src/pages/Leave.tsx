@@ -8,6 +8,7 @@ import { canReviewLeaveCancellation, daysLabel, hoursLabel, leaveDayMinutes, lea
   usePendingLeave, usePendingLeaveCancellations, weekdayMinutes, type LeaveRequest, type LeaveType } from '../leave-data'
 import { LeaveSummary } from '../ui/LeaveSummary'
 import { LeaveCreditLedger } from '../ui/LeaveCreditLedger'
+import { PaginatedRows } from '../ui/Pagination'
 import { findLeaveOverlaps, LeaveOverlapWarning, type LeaveOverlap } from '../ui/LeaveOverlapWarning'
 import { Avatar, Busy, Button, Card, Dialog, Empty, ErrorText, Field, PageTitle, Status } from '../ui/controls'
 
@@ -262,7 +263,7 @@ export default function Leave({ user }: { user: Profile }) {
         {reviewCancellation.variables.confirm ? 'Cancellation confirmed. Leave credits returned.' : 'Cancellation declined. The leave stays approved.'}
       </p>}
       <ErrorText issue={requests.error || (!approvalCandidate ? decide.error || checkApproval.error : null) || (!confirmCancellation ? reviewCancellation.error : null)}/>
-      {requests.isPending ? <Busy/> : requests.data?.length ? <div className="record-list">{requests.data.map(request => {
+      {requests.isPending ? <Busy/> : requests.data?.length ? <PaginatedRows key={[view,filter,requestId].join('|')} rows={requests.data} label="Leave requests">{rows=><div className="record-list">{rows.map(request => {
         const name = request.requester_id === user.id ? user.full_name :
           directory.find(person => person.id === request.requester_id)?.full_name ?? 'Former employee'
         const type = leaveTypes.find(item => item.id === request.type_id)?.name ?? 'Leave'
@@ -305,7 +306,7 @@ export default function Leave({ user }: { user: Profile }) {
             </div>
           </div>
         </article>
-      })}</div> : <Empty icon={CalendarRange} title={requestId ? 'Leave request unavailable' :
+      })}</div>}</PaginatedRows> : <Empty icon={CalendarRange} title={requestId ? 'Leave request unavailable' :
         filter === 'all' ? 'No leave requests' : filter === 'cancellation' ? 'No cancellations awaiting confirmation' : 'No '+filterLabel.toLowerCase()+' requests'}/>}
     </Card>}
     {view === 'credits' && <Card title="Employee credits" action={<select aria-label="Employee for leave credits" value={employee}

@@ -76,7 +76,8 @@ try {
   const from=log.getByLabel('From',{exact:true})
   const through=log.getByLabel('Through',{exact:true})
   const apply=log.getByRole('button',{name:'Apply filters'})
-  const older=log.getByRole('button',{name:'Load older entries'})
+  const older=log.getByRole('button',{name:'Next',exact:true})
+  const previous=log.getByRole('button',{name:'Previous',exact:true})
   await recordType.selectOption(fixtureType)
   await from.fill('2026-12-12')
   await through.fill('2026-12-11')
@@ -84,19 +85,28 @@ try {
   await log.getByRole('alert').filter({hasText:'end on or after the start'}).waitFor()
   await from.fill('2026-12-11')
   await apply.click()
-  await log.getByText('30 entries shown',{exact:true}).waitFor()
+  await log.getByText('Page 1',{exact:true}).waitFor()
   await log.getByText('Inclusive end').waitFor()
   assert.equal(await log.getByText('Page record 00').count(),0)
   assert.match(await log.locator('time').first().innerText(),/Dec 11, 2026, 11:59 PM/)
   await ok(service.from('activity_logs').insert(entry('New entry after first page','2026-12-11T12:00:00Z')))
-  await older.click()
-  await log.getByText('31 entries shown',{exact:true}).waitFor()
+  const seen=[]
+  for (let pageNumber=1;pageNumber<=4;pageNumber++) {
+    await log.getByText('Page '+pageNumber,{exact:true}).waitFor()
+    const pageRows=await log.locator('.record-row strong').allTextContents()
+    assert.equal(pageRows.length,pageNumber===4 ? 1 : 10)
+    seen.push(...pageRows)
+    if (pageNumber<4) await older.click()
+  }
   await log.getByText('Page record 00').waitFor()
   for (const action of ['Outside start','Outside end','Other type','New entry after first page']) {
     assert.equal(await log.getByText(action).count(),0)
   }
-  assert.equal(await older.count(),0)
-  assert.equal(new Set(await log.locator('.record-row strong').allTextContents()).size,31)
+  assert.ok(await older.isDisabled())
+  assert.equal(new Set(seen).size,31)
+  assert.ok(seen.every(action=>!action.includes('New entry after first page')))
+  await previous.click()
+  await log.getByText('Page 3',{exact:true}).waitFor()
 
   await from.fill('2026-12-13')
   await through.fill('')

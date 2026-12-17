@@ -3,18 +3,20 @@ import { FileText, History } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { day, db, rpc, unwrap, type Profile } from '../data'
 import { Busy, Button, Card, Empty, ErrorText } from './controls'
+import { Pagination } from './Pagination'
 
 type LogRow = { id: number; entity: string; action: string; created_at: string; actor_id: string | null }
 type Filters = { entity: string; from: string; through: string }
 
 const emptyFilters: Filters = { entity: '', from: '', through: '' }
-const pageSize = 30
+const pageSize = 10
 const typeLabel = (entity: string) => entity.charAt(0).toUpperCase() + entity.slice(1).replaceAll('_', ' ')
 
 export function AdministrationActivityLog({userId,accounts}:{userId:string;accounts?:Profile[]}) {
   const [draft,setDraft] = useState(emptyFilters)
   const [filters,setFilters] = useState(emptyFilters)
   const [invalidRange,setInvalidRange] = useState(false)
+  const [page,setPage]=useState(0)
   const types = useQuery({
     queryKey:['activity_logs',userId,'types'],
     queryFn:()=>rpc<string[]>('administration_activity_log_types'),
@@ -34,7 +36,8 @@ export function AdministrationActivityLog({userId,accounts}:{userId:string;accou
     },
     getNextPageParam:page=>page.next,
   })
-  const rows = logs.data?.pages.flatMap(page=>page.rows) ?? []
+  const current=Math.min(page,Math.max(0,(logs.data?.pages.length ?? 1)-1))
+  const rows = logs.data?.pages[current]?.rows ?? []
   const actorNames = new Map(accounts?.map(person=>[person.id,person.full_name]))
   const filtered = Object.values(filters).some(Boolean)
 
@@ -43,7 +46,7 @@ export function AdministrationActivityLog({userId,accounts}:{userId:string;accou
     const invalid = [draft.from,draft.through].some(value=>value && !day(value).isValid)
       || Boolean(draft.from && draft.through && draft.from>draft.through)
     setInvalidRange(invalid)
-    if (!invalid) setFilters(draft)
+    if (!invalid) {setFilters(draft);setPage(0)}
   }
 
   return <Card title="Activity log" icon={History} description="Browse recorded office actions. Dates and times are in Philippine time.">
@@ -56,7 +59,7 @@ export function AdministrationActivityLog({userId,accounts}:{userId:string;accou
       <label>Through <input type="date" value={draft.through} onChange={event=>{setInvalidRange(false);setDraft({...draft,through:event.target.value})}}/></label>
       <Button type="submit" size="small">Apply filters</Button>
       <Button type="button" size="small" disabled={!filtered && !Object.values(draft).some(Boolean)} onClick={()=>{
-        setDraft(emptyFilters);setFilters(emptyFilters);setInvalidRange(false)
+        setDraft(emptyFilters);setFilters(emptyFilters);setInvalidRange(false);setPage(0)
       }}>Clear filters</Button>
       {invalidRange && <p className="error" role="alert">Choose valid dates with the end on or after the start.</p>}
     </form>
@@ -69,12 +72,13 @@ export function AdministrationActivityLog({userId,accounts}:{userId:string;accou
           <small>{row.actor_id ? actorNames.get(row.actor_id) ?? 'Unknown staff member' : 'System'} · <time dateTime={row.created_at}>{day(row.created_at).toFormat('MMM d, yyyy, h:mm a')}</time></small>
         </div>
       </div>)}</div>
-      <div className="actions activity-log-pagination">
-        <small className="muted" role="status">{rows.length} {rows.length===1 ? 'entry' : 'entries'} shown</small>
-        {logs.hasNextPage && <Button size="small" disabled={logs.isFetching} onClick={()=>void logs.fetchNextPage()}>
-          {logs.isFetchingNextPage ? 'Loading older entries…' : 'Load older entries'}
-        </Button>}
-      </div>
+      {(current>0 || logs.hasNextPage) && <Pagination label="Activity log" status={`Page ${current+1}`}
+        previous={current>0 && !logs.isFetchingNextPage ? ()=>setPage(current-1) : undefined}
+        next={logs.isFetching ? undefined : current+1<(logs.data?.pages.length ?? 0) ? ()=>setPage(current+1) :
+          logs.hasNextPage ? async ()=>{
+            const next=await logs.fetchNextPage()
+            if (next.data?.pages[current+1]?.rows.length) setPage(current+1)
+          } : undefined}/>}
     </>}
   </Card>
 }
