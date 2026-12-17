@@ -26,8 +26,8 @@ export default function Inventory({user}:{user:Profile}) {
   const [categoryId,setCategoryId]=useState('')
   const [search,setSearch]=useState('')
   const editable=can(user,'directory:edit')
-  const saveCategory=useAction(({name,category}:{name:string;category:Category|'new'})=>category==='new' ?
-    rpc('save_inventory_category',{label:name}) :
+  const saveCategory=useAction(({name,category,trackEquipment}:{name:string;category:Category|'new';trackEquipment:boolean})=>category==='new' ?
+    rpc('save_inventory_category',{label:name,track_equipment:trackEquipment}) :
     rpc('update_inventory_category',{target:category.id,label:name,expected_name:category.name}),keys,()=>setCategoryForm(null))
   const removeCategory=useAction((category:Category)=>rpc('remove_inventory_category',{
     target:category.id,expected_name:category.name,
@@ -110,8 +110,13 @@ export default function Inventory({user}:{user:Profile}) {
     </Card>
   </div> : <Card><Empty title="No inventory categories yet"/></Card>)}
   {categoryForm && <Dialog title={categoryToEdit ? 'Edit category' : 'Add category'} close={()=>{if (!categoryBusy) setCategoryForm(null)}}>
-    <form className="stack" onSubmit={event=>{event.preventDefault();saveCategory.mutate({name:values(event.currentTarget).name,category:categoryForm})}}>
+    <form className="stack" onSubmit={event=>{
+      event.preventDefault()
+      const data=values(event.currentTarget)
+      saveCategory.mutate({name:data.name,category:categoryForm,trackEquipment:data.track_equipment==='on'})
+    }}>
     <Field label="Category name"><input name="name" required maxLength={100} defaultValue={categoryToEdit?.name}/></Field>
+    {categoryForm==='new' && <label className="check"><input type="checkbox" name="track_equipment"/> Enable equipment tracking</label>}
     {categoryToEdit && <div className="actions">
       <Button size="small" aria-pressed={trackedCategories.has(categoryToEdit.id)} disabled={categoryBusy || setTracking.isPending}
         onClick={()=>setTracking.mutate({category:categoryToEdit.id,enabled:!trackedCategories.has(categoryToEdit.id)})}>
