@@ -12,6 +12,7 @@ type Supply = {id:string;category_id:string;name:string;unit:string;quantity:num
 type Equipment = {id:string;item_id:string;serial_number:string|null;assigned_to:string|null;updated_at:string;returned_at:string|null}
 const keys=['inventory-categories','inventory-items','inventory-equipment']
 const quantityFormat=new Intl.NumberFormat(undefined,{maximumFractionDigits:2})
+const categoryTypes=[['all','Both'],['equipment','Office equipment'],['supplies','Office supplies']] as const
 
 function supplyCount(count:number) {
   return `${count} ${count===1 ? 'supply' : 'supplies'}`
@@ -33,6 +34,7 @@ export default function Inventory({user}:{user:Profile}) {
   const [editing,setEditing]=useState<Supply|'new'|null>(null)
   const [deleting,setDeleting]=useState<Supply|null>(null)
   const [categoryId,setCategoryId]=useState('')
+  const [categoryType,setCategoryType]=useState<typeof categoryTypes[number][0]>('all')
   const [search,setSearch]=useState('')
   const editable=can(user,'directory:edit')
   const saveCategory=useAction(({name,category,trackEquipment}:{name:string;category:Category|'new';trackEquipment:boolean})=>category==='new' ?
@@ -65,10 +67,15 @@ export default function Inventory({user}:{user:Profile}) {
     activeUnits.set(unit.item_id,group)
   }
   const stock=allItems.filter(item=>!equipmentItems.has(item.id) || activeUnits.has(item.id))
+  const filteredCategories=(categories.data ?? []).filter(category=>
+    categoryType==='all' || category.track_equipment===(categoryType==='equipment'))
+  const filteredCategoryIds=new Set(filteredCategories.map(category=>category.id))
+  const filteredStock=stock.filter(item=>filteredCategoryIds.has(item.category_id))
   const archived=equipment.data?.filter(unit=>unit.returned_at) ?? []
   const counts=new Map<string,number>()
   for (const supply of stock) counts.set(supply.category_id,(counts.get(supply.category_id) ?? 0)+1)
-  const selectedCategory=categoryNames.get(categoryId)
+  const selectedCategory=filteredCategoryIds.has(categoryId) ? categoryNames.get(categoryId) : undefined
+  const allItemsLabel=categoryType==='equipment' ? 'All equipment' : categoryType==='supplies' ? 'All supplies' : 'All items'
   const categoryToEdit=categoryForm==='new' ? null : categoryForm
   const categoryHasSupplies=categoryToEdit && allItems.some(item=>item.category_id===categoryToEdit.id)
   const categoryBusy=saveCategory.isPending || removeCategory.isPending
@@ -79,18 +86,18 @@ export default function Inventory({user}:{user:Profile}) {
     setCategoryForm(category)
   }
   const query=search.trim().toLowerCase()
-  const visible=stock.filter(item=>(!selectedCategory || item.category_id===categoryId) &&
+  const visible=filteredStock.filter(item=>(!selectedCategory || item.category_id===categoryId) &&
     [item.name,item.unit,item.description,item.remarks,categoryNames.get(item.category_id)].some(value=>value?.toLowerCase().includes(query)))
   function openItemForm(item:Supply|'new') {
     saveItem.reset()
-    setFormCategory(item==='new' ? (selectedCategory ? categoryId : categories.data?.[0]?.id ?? '') : item.category_id)
+    setFormCategory(item==='new' ? (selectedCategory ? categoryId : filteredCategories[0]?.id ?? categories.data?.[0]?.id ?? '') : item.category_id)
     setEditing(item)
   }
   const equipmentForm=trackedCategories.has(formCategory) || (editing && editing!=='new' && equipmentItems.has(editing.id))
   return <><PageTitle title="Inventory" icon={Box} description="Track office supplies and stock levels.">
     <Button aria-pressed={showArchive} onClick={()=>setShowArchive(value=>!value)}>{showArchive ? 'Back to inventory' : 'Equipment archive'}</Button>
     {editable && !showArchive && <><Button onClick={()=>openCategoryForm('new')}><Plus size={16}/> Add category</Button>
-      <Button variant="primary" disabled={!categories.data?.length} onClick={()=>openItemForm('new')}><Plus size={16}/> {trackedCategories.has(categoryId) ? 'Add equipment' : 'Add item'}</Button></>}
+      <Button variant="primary" disabled={!categories.data?.length} onClick={()=>openItemForm('new')}><Plus size={16}/> {(selectedCategory ? trackedCategories.has(categoryId) : categoryType==='equipment' && Boolean(filteredCategories.length)) ? 'Add equipment' : 'Add item'}</Button></>}
   </PageTitle>
   <ErrorText issue={categories.error || items.error || equipment.error}/>
   {categories.isPending || items.isPending || equipment.isPending ? <Busy/> : showArchive ? <Card title="Returned equipment">
@@ -103,21 +110,29 @@ export default function Inventory({user}:{user:Profile}) {
     })}</ul>}</PaginatedRows> : <Empty title="No returned equipment"/>}
   </Card> : categories.isSuccess && items.isSuccess && equipment.isSuccess && (categories.data.length ? <div className="stack">
     <section aria-labelledby="inventory-categories-title">
-      <h2 className="inventory-section-title" id="inventory-categories-title">Categories</h2>
-      <div className="inventory-categories" role="group" aria-label="Filter supplies by category">
+      <div className="actions inventory-category-heading">
+        <h2 className="inventory-section-title" id="inventory-categories-title">Categories</h2>
+        <div className="segmented" role="group" aria-label="Category type filter">
+          {categoryTypes.map(([type,label])=><button key={type} type="button" aria-pressed={categoryType===type} onClick={()=>{
+            setCategoryType(type)
+            if (type!=='all' && trackedCategories.has(categoryId)!==(type==='equipment')) setCategoryId('')
+          }}>{label}</button>)}
+        </div>
+      </div>
+      {filteredCategories.length ? <div className="inventory-categories" role="group" aria-label="Filter supplies by category">
         <button type="button" className="card inventory-category" aria-pressed={!selectedCategory} onClick={()=>setCategoryId('')}>
           <span className="inventory-category-icon"><Grid2X2 size={18} aria-hidden="true"/></span>
-          <strong>All supplies</strong><small>{supplyCount(stock.length)}</small>
+          <strong>{allItemsLabel}</strong><small>{supplyCount(filteredStock.length)}</small>
         </button>
-        {categories.data.map(category=><button type="button" className="card inventory-category" key={category.id}
+        {filteredCategories.map(category=><button type="button" className="card inventory-category" key={category.id}
           aria-pressed={category.id===categoryId} onClick={()=>setCategoryId(category.id)}>
           <span className="inventory-category-icon"><Layers3 size={18} aria-hidden="true"/></span>
           <strong>{category.name}</strong><small>{supplyCount(counts.get(category.id) ?? 0)}</small>
           <small>{category.track_equipment ? 'Office equipment' : 'Office supplies'}</small>
         </button>)}
-      </div>
+      </div> : <p className="muted">No categories of this type.</p>}
     </section>
-    <Card title={selectedCategory ?? 'All supplies'} description={supplyCount(visible.length)}
+    <Card title={selectedCategory ?? allItemsLabel} description={supplyCount(visible.length)}
       action={editable && selectedCategory && <Button size="small" onClick={()=>openCategoryForm({id:categoryId,name:selectedCategory,track_equipment:trackedCategories.has(categoryId)})}>
         <Pencil size={14}/> Edit category
       </Button>}>
@@ -127,7 +142,7 @@ export default function Inventory({user}:{user:Profile}) {
         {query && <Button size="small" onClick={()=>setSearch('')}>Clear search</Button>}
       </div>
       <ErrorText issue={adjustStock.error}/>
-      {visible.length ? <PaginatedRows key={categoryId+'|'+query} rows={visible} label="Supplies">{rows=><ul className="inventory-stock" aria-label="Supplies">{rows.map(item=>{
+      {visible.length ? <PaginatedRows key={categoryType+'|'+categoryId+'|'+query} rows={visible} label="Supplies">{rows=><ul className="inventory-stock" aria-label="Supplies">{rows.map(item=>{
         const units=activeUnits.get(item.id) ?? []
         const isEquipment=trackedCategories.has(item.category_id) || equipmentItems.has(item.id)
         return <li key={item.id}>
