@@ -57,18 +57,19 @@ function TaskStatus({status}:{status:string}) {
   const workflow=useWorkflowSettings()
   return <span className={cn('badge',status)}>{workflowName('task',status,workflow.data)}</span>
 }
-export function Dialog({title,children,close}:{title:string;children:ReactNode;close:() => void}) {
+export function Dialog({title,children,close,initialFocus}:{title:string;children:ReactNode;close:() => void;initialFocus?:string}) {
   const ref = useRef<HTMLDialogElement>(null)
   const id = useId()
   useLayoutEffect(() => {
     const element = ref.current
     const opener = document.activeElement
     element?.showModal()
+    if (initialFocus) element?.querySelector<HTMLElement>(initialFocus)?.focus()
     return () => {
       element?.close()
       if (opener instanceof HTMLElement && opener.isConnected && document.activeElement===document.body) opener.focus()
     }
-  },[])
+  },[initialFocus])
   return <dialog ref={ref} className="dialog" aria-labelledby={id} onCancel={event=>{event.preventDefault();close()}}
     onClick={event => { if (event.target === event.currentTarget) close() }}>
     <div className="dialog-inner"><div className="dialog-head"><h2 id={id}>{title}</h2><Button size="icon" variant="ghost" aria-label="Close" onClick={close}><X size={19} /></Button></div>{children}</div>

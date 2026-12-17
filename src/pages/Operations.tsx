@@ -5,6 +5,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { calendarDateFilter } from '../calendar-range'
 import { account,can,capabilities,day,db,downloadCsv,now,pretty,rpc,unwrap,useAction,useDirectory,values,type Alert,type Profile } from '../data'
 import { Avatar,Busy,Button,Card,Dialog,Empty,ErrorText,Field,PageTitle,Status } from '../ui/controls'
+import { useConfirmation } from '../ui/Confirmation'
 import { NotificationList } from '../ui/NotificationList'
 import { NotificationPreferences } from '../ui/NotificationPreferences'
 import { useUnreadNotificationCount } from '../notification-data'
@@ -62,6 +63,7 @@ export function Reports({user}:{user:Profile}) {
 }
 
 function ReportsWorkspace({user,ownerLink}:{user:Profile;ownerLink:boolean}) {
+  const confirm=useConfirmation()
   const [params]=useSearchParams()
   const [period,setPeriod]=useState<ReportPeriod>(()=>{
     const linked=calendarDateFilter(params.get('from'),params.get('through'))
@@ -85,9 +87,13 @@ function ReportsWorkspace({user,ownerLink}:{user:Profile;ownerLink:boolean}) {
     }
     setError('')
     if (next.from_date+'|'+next.to_date===key) return
-    if (dirty && !window.confirm('Discard unsaved changes and open another reporting period?')) return
-    setOpeningSaved(false)
-    setPeriod(next)
+    const switchPeriod=()=>{
+      setOpeningSaved(false)
+      setPeriod(next)
+    }
+    if (dirty) confirm({title:'Discard unsaved changes?',detail:'Open the selected reporting period and discard changes to the current draft.',
+      action:'Discard and switch',danger:true,onConfirm:switchPeriod})
+    else switchPeriod()
   }
   return <><PageTitle title="Reports" icon={FileText} description="Prepare and export your accomplishment reports."/>
     <div className="stack">
@@ -201,6 +207,7 @@ export function PasswordForm() {
 }
 
 export function Administration({user}:{user:Profile}) {
+  const confirm=useConfirmation()
   const categories=useCategories()
   const roster=useQuery({queryKey:['account-list'],enabled:user.system_role==='superadmin',queryFn:()=>account<{accounts:Profile[]}>({action:'list'})})
   const [editing,setEditing]=useState<Profile|'new'|null>(null),[reset,setReset]=useState<Profile|null>(null)
@@ -223,9 +230,18 @@ export function Administration({user}:{user:Profile}) {
           {roster.data?.accounts.map(person=><tr key={person.id}><td><strong>{person.full_name}</strong><small>{person.designation}</small></td><td>{person.username}</td>
             <td>{person.system_role}{person.admin_slot ? ' '+person.admin_slot : ''}</td><td>{person.active ? person.must_change_password ? 'First sign-in pending' : 'Active' : 'Deactivated'}</td>
             <td><div className="actions">{person.system_role!=='superadmin' && <><Button size="small" onClick={()=>{update.reset();setEditing(person)}}>Access</Button>
-              <Button size="small" onClick={()=>{if(window.confirm((person.active ? 'Deactivate ' : 'Activate ')+person.full_name+'?')) update.mutate({action:'active',id:person.id,active:!person.active})}}> {person.active ? 'Deactivate' : 'Activate'}</Button></>}
+              <Button size="small" onClick={()=>confirm({
+                title:person.active ? 'Deactivate account?' : 'Activate account?',
+                detail:person.active ? <><strong>{person.full_name}</strong> will lose access to CIAS.</> :
+                  <><strong>{person.full_name}</strong> will be able to sign in to CIAS.</>,
+                action:person.active ? 'Deactivate account' : 'Activate account',danger:person.active,
+                onConfirm:()=>update.mutate({action:'active',id:person.id,active:!person.active}),
+              })}>{person.active ? 'Deactivate' : 'Activate'}</Button></>}
               <Button size="small" onClick={()=>{update.reset();setReset(person)}}>Reset password</Button>
-              <Button size="small" onClick={()=>{if(window.confirm('Revoke all sessions for '+person.full_name+'?')) update.mutate({action:'revoke',id:person.id})}}>Revoke sessions</Button></div></td>
+              <Button size="small" onClick={()=>confirm({title:'Revoke all sessions?',
+                detail:<><strong>{person.full_name}</strong> will be signed out of CIAS on every device.</>,
+                action:'Revoke sessions',danger:true,onConfirm:()=>update.mutate({action:'revoke',id:person.id}),
+              })}>Revoke sessions</Button></div></td>
           </tr>)}</tbody></table></div>}
       </Card>
       <AdministrationActivityLog userId={user.id} accounts={roster.data?.accounts}/>

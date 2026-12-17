@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { can, day, db, localInput, now, pickerValue, pretty, rpc, unwrap, useAction, useDirectory, values, type Notice, type Person, type Profile } from '../data'
 import { Busy, Button, Card, Dialog, Empty, ErrorText, Field, PageTitle, StaffPicker } from '../ui/controls'
+import { useConfirmation } from '../ui/Confirmation'
 import { useMarkNotificationRead } from '../notification-data'
 import { useAnnouncementCategories, type AnnouncementCategory } from '../announcement-categories'
 
@@ -19,6 +20,7 @@ const stateOf = (item:Publication) => item.archived_at ? 'Archived' :
     item.released_at ? 'Published' : item.publish_at ? 'Scheduled' : 'Draft'
 
 export default function Announcements({user}:{user:Profile}) {
+  const confirm=useConfirmation()
   const [params,setParams]=useSearchParams()
   const noticeId=params.get('notice')
   const [composer,setComposer]=useState<Publication|'new'|null>(null)
@@ -78,7 +80,8 @@ export default function Announcements({user}:{user:Profile}) {
         {!noticeId && <Button asChild size="small"><Link to={'/announcements?notice='+item.id}>Open notice</Link></Button>}
         {owner && !item.released_at && !item.archived_at && <Button size="small" onClick={()=>setComposer(item)}>Edit notice</Button>}
         {owner && !item.archived_at && <Button size="small" disabled={archive.isPending}
-          onClick={()=>{if(window.confirm('Archive this announcement?')) archive.mutate(item.id)}}>Archive notice</Button>}
+          onClick={()=>confirm({title:'Archive announcement?',detail:<>Move <strong>{item.title}</strong> to the announcement archive.</>,
+            action:'Archive announcement',onConfirm:()=>archive.mutate(item.id)})}>Archive notice</Button>}
       </div>
       {item.acknowledgement_required && item.released_at && (noticeId || owner) &&
         <NoticeAcknowledgements item={item} user={user} owner={owner} people={staff.data ?? []}/>}

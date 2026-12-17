@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { pages } from '../calendar-data'
 import { can, db, rpc, useAction, useDirectory, values, type Profile } from '../data'
 import { Busy, Button, Card, Dialog, Empty, ErrorText, Field, PageTitle } from '../ui/controls'
+import { useConfirmation } from '../ui/Confirmation'
 
 type Category = {id:string;name:string;track_equipment:boolean}
 type Supply = {id:string;category_id:string;name:string;unit:string;quantity:number;updated_at:string;description:string;remarks:string}
@@ -16,6 +17,7 @@ function supplyCount(count:number) {
 }
 
 export default function Inventory({user}:{user:Profile}) {
+  const confirm=useConfirmation()
   const categories=useQuery({queryKey:[keys[0]],queryFn:()=>pages<Category>((a,b)=>db.from('inventory_categories').select('id,name,track_equipment').order('name').order('id').range(a,b))})
   const items=useQuery({queryKey:[keys[1]],queryFn:()=>pages<Supply>((a,b)=>db.from('inventory_items').select('*').order('name').order('id').range(a,b))})
   const equipment=useQuery({queryKey:[keys[2]],queryFn:()=>pages<Equipment>((a,b)=>db.from('inventory_equipment')
@@ -173,9 +175,10 @@ export default function Inventory({user}:{user:Profile}) {
     {categoryHasSupplies && <p className="muted">Move the supplies to another category before removing this category.</p>}
     <ErrorText issue={saveCategory.error || removeCategory.error || setTracking.error}/>
     <div className="dialog-actions">
-      {categoryToEdit && <Button variant="danger" disabled={categoryBusy || Boolean(categoryHasSupplies)} onClick={()=>{
-        if (window.confirm(`Remove the category “${categoryToEdit.name}”?`)) removeCategory.mutate(categoryToEdit)
-      }}>Remove category</Button>}
+      {categoryToEdit && <Button variant="danger" disabled={categoryBusy || Boolean(categoryHasSupplies)} onClick={()=>confirm({
+        title:'Remove category?',detail:<>Remove the empty category <strong>{categoryToEdit.name}</strong> from Inventory.</>,
+        action:'Remove category',danger:true,onConfirm:()=>removeCategory.mutate(categoryToEdit),
+      })}>Remove category</Button>}
       <Button variant="primary" type="submit" disabled={categoryBusy}>Save category</Button>
     </div>
   </form></Dialog>}
@@ -217,6 +220,7 @@ export default function Inventory({user}:{user:Profile}) {
 function EquipmentDialog({item,editable,canAdd,units,loading,issue,close}:{
   item:Supply;editable:boolean;canAdd:boolean;units:Equipment[];loading:boolean;issue:unknown;close:()=>void
 }) {
+  const confirm=useConfirmation()
   const people=useDirectory()
   const [editing,setEditing]=useState<Equipment|'new'|null>(null)
   const unit=editing==='new' ? null : editing
@@ -251,9 +255,10 @@ function EquipmentDialog({item,editable,canAdd,units,loading,issue,close}:{
         <div><strong>{record.serial_number || 'No serial number'}</strong><small>{record.assigned_to ? names.get(record.assigned_to) ?? 'Employee unavailable' : 'Unassigned'}</small></div>
         {editable && <div className="actions">
           <Button size="small" disabled={returnUnit.isPending} onClick={()=>openForm(record)}>{record.assigned_to ? 'Reassign' : 'Assign'}</Button>
-          <Button size="small" disabled={returnUnit.isPending} onClick={()=>{
-            if (window.confirm('Mark this equipment as returned and move it to the archive?')) returnUnit.mutate(record)
-          }}>Return</Button>
+          <Button size="small" disabled={returnUnit.isPending} onClick={()=>confirm({
+            title:'Return equipment?',detail:<>Mark <strong>{item.name}{record.serial_number && ` (${record.serial_number})`}</strong> as returned and move it to the Equipment archive.</>,
+            action:'Return equipment',onConfirm:()=>returnUnit.mutate(record),
+          })}>Return</Button>
         </div>}
       </li>)}</ul> : <Empty title="No equipment registered"/>)}
       {editable && canAdd && <div className="actions"><Button variant="primary" onClick={()=>openForm('new')}><Plus size={16}/> Register equipment</Button></div>}

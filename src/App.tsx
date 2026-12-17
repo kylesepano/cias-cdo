@@ -9,6 +9,7 @@ import { z } from 'zod'
 import { account,can,configured,db,now,rpc,unwrap,useAction,useRows,type Alert,type Profile } from './data'
 import { Avatar,Brand,Busy,Button,ErrorText,Field,PageTitle } from './ui/controls'
 import { NotificationList } from './ui/NotificationList'
+import { ConfirmationProvider } from './ui/Confirmation'
 import { useUnreadNotificationCount } from './notification-data'
 import { useTheme } from './theme'
 import { usePublicOfficeInformation, type OfficeInformation } from './office-information'
@@ -95,7 +96,7 @@ export default function App() {
     <p>Change your temporary password to access the CIAS workspace.</p><Suspense fallback={<Busy/>}><PasswordForm/></Suspense>
     <Button variant="ghost" className="auth-back" onClick={()=>void db.auth.signOut({scope:'local'})}>Back to sign-in</Button>
   </AuthLayout>
-  return <Shell user={user}><Suspense fallback={<Busy/>}><Routes>
+  return <ConfirmationProvider key={user.id}><Shell user={user}><Suspense fallback={<Busy/>}><Routes>
     <Route index element={<Calendar user={user}/>}/><Route path="/calendar" element={<Navigate to="/" replace/>}/>
     <Route path="/events" element={<Events user={user}/>}/>
     <Route path="/inventory" element={<Inventory user={user}/>}/>
@@ -110,7 +111,7 @@ export default function App() {
     <Route path="/reports" element={<Reports user={user}/>}/>
     <Route path="/administration" element={can(user,'calendar:manage') ? <Administration user={user}/> : <Navigate to="/" replace/>}/>
     <Route path="/settings" element={<Settings user={user}/>}/><Route path="*" element={<Navigate to="/" replace/>}/>
-  </Routes></Suspense></Shell>
+  </Routes></Suspense></Shell></ConfirmationProvider>
 }
 function AuthLayout({children}:{children:ReactNode}) {
   const office=usePublicOfficeInformation()

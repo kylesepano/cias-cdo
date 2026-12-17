@@ -7,8 +7,10 @@ import { buildRule,recurrenceEditorFields,weekdays,weekdayLabels,type Category,t
 import { findCalendarConflicts } from '../calendar-conflicts'
 import { CalendarConflicts } from './CalendarConflicts'
 import { Busy,Button,Dialog,ErrorText,Field,StaffPicker } from './controls'
+import { useConfirmation } from './Confirmation'
 
 export function EventEditor({event,user,categories,close,duplicate=false}:{event:EventRow|null;user:Profile;categories:Category[];close:()=>void;duplicate?:boolean}) {
+  const confirm=useConfirmation()
   const parts = event ? recurrenceEditorFields(event.rrule,event.starts_at) : {}
   const [repeat,setRepeat] = useState(parts.BYSETPOS ? 'monthly_nth' : parts.FREQ?.toLowerCase() || 'never')
   const [endType,setEndType] = useState(parts.COUNT ? 'count' : parts.UNTIL ? 'date' : 'never')
@@ -103,7 +105,10 @@ export function EventEditor({event,user,categories,close,duplicate=false}:{event
       {conflicts && <CalendarConflicts items={conflicts.items} recurring={repeat!=='never'}/>}
       <ErrorText issue={action.error || remove.error || existing.error || (visibility==='engagement' && engagements.error)}/>
       <div className="dialog-actions wide">
-        {event && !duplicate && <Button variant="danger" disabled={remove.isPending} onClick={() => { if (window.confirm('Delete this event and all its dates?')) remove.mutate(event.id) }}>Delete event</Button>}
+        {event && !duplicate && <Button variant="danger" disabled={remove.isPending} onClick={()=>confirm({
+          title:'Delete event?', detail:<>Permanently delete <strong>{event.title}</strong>{event.rrule && ' and all its occurrences'}.</>,
+          action:'Delete event',danger:true,onConfirm:()=>remove.mutate(event.id),
+        })}>Delete event</Button>}
         <Button type="submit" variant="primary" disabled={action.isPending || existing.isPending && !!event || visibility==='engagement' && !engagements.data}>{conflicts ? 'Save despite conflicts' : 'Save event'}</Button>
       </div>
     </form>

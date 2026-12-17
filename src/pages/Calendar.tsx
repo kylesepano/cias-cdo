@@ -6,6 +6,7 @@ import Papa from 'papaparse'
 import { can,day,db,localInput,now,pickerValue,rpc,unwrap,useAction,useDirectory,values,type Profile } from '../data'
 import { birthdayEvents,expandEvents,type Category,type EventRow,type ExceptionRow,type Occurrence } from '../recurrence'
 import { Busy,Button,Dialog,Empty,ErrorText,Field,PageTitle } from '../ui/controls'
+import { useConfirmation } from '../ui/Confirmation'
 import { CalendarBoard,initialCalendarRange } from '../ui/CalendarBoard'
 import { calendarMutationKeys as invalidate,canEditCalendarEvent,pages,useCalendarWorkspaces,useCategories,useEvents,useExceptions } from '../calendar-data'
 import { CalendarReschedule } from '../ui/CalendarReschedule'
@@ -143,6 +144,7 @@ export default function Calendar({user}:{user:Profile}) {
 function EventDetails({item,user,people,category,close,edit,reschedule,focusedUpdate}:{
   item:Occurrence;user:Profile;people:{id:string;full_name:string}[];category?:Category;close:()=>void;edit:()=>void;reschedule:()=>void;focusedUpdate?:string|null
 }) {
+  const confirm=useConfirmation()
   const event = item.event
   const birthday = event.id.startsWith('birthday-')
   const [editing,setEditing] = useState(false)
@@ -192,7 +194,9 @@ function EventDetails({item,user,people,category,close,edit,reschedule,focusedUp
       {editor && <div className="actions">
         <Button onClick={reschedule}>{event.rrule ? 'Reschedule this date' : 'Reschedule'}</Button>
         {event.rrule && <><Button onClick={()=>setEditing(!editing)}>Edit this date</Button>
-          <Button variant="danger" onClick={()=>{ if(window.confirm('Cancel this date?')) change.mutate(null) }}>Cancel this date</Button></>}
+          <Button variant="danger" onClick={()=>confirm({title:'Cancel this occurrence?',
+            detail:<>Remove <strong>{item.title}</strong> from the calendar for {timeLabel}.</>,
+            action:'Cancel occurrence',danger:true,onConfirm:()=>change.mutate(null)})}>Cancel this date</Button></>}
         <Button onClick={edit}>{event.rrule ? 'Edit entire series' : 'Edit event'}</Button>
       </div>}
       {editing && <form className="form-grid" onSubmit={(e:FormEvent<HTMLFormElement>)=>{e.preventDefault();change.mutate(values(e.currentTarget))}}>
