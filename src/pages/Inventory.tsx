@@ -6,8 +6,8 @@ import { can, db, rpc, useAction, useDirectory, values, type Profile } from '../
 import { Busy, Button, Card, Dialog, Empty, ErrorText, Field, PageTitle } from '../ui/controls'
 
 type Category = {id:string;name:string;track_equipment:boolean}
-type Supply = {id:string;category_id:string;name:string;unit:string;quantity:number;updated_at:string}
-type Equipment = {id:string;item_id:string;serial_number:string;assigned_to:string|null;updated_at:string}
+type Supply = {id:string;category_id:string;name:string;unit:string;quantity:number;updated_at:string;description:string;remarks:string}
+type Equipment = {id:string;item_id:string;serial_number:string|null;assigned_to:string|null;updated_at:string;returned_at:string|null}
 const keys=['inventory-categories','inventory-items','inventory-equipment']
 const quantityFormat=new Intl.NumberFormat(undefined,{maximumFractionDigits:2})
 
@@ -19,7 +19,12 @@ export default function Inventory({user}:{user:Profile}) {
   const categories=useQuery({queryKey:[keys[0]],queryFn:()=>pages<Category>((a,b)=>db.from('inventory_categories').select('id,name,track_equipment').order('name').order('id').range(a,b))})
   const items=useQuery({queryKey:[keys[1]],queryFn:()=>pages<Supply>((a,b)=>db.from('inventory_items').select('*').order('name').order('id').range(a,b))})
   const equipment=useQuery({queryKey:[keys[2]],queryFn:()=>pages<Equipment>((a,b)=>db.from('inventory_equipment')
-    .select('id,item_id,serial_number,assigned_to,updated_at').order('id').range(a,b))})
+    .select('id,item_id,serial_number,assigned_to,updated_at,returned_at').order('id').range(a,b))})
+  const people=useDirectory()
+  const employeeNames=new Map(people.data?.map(person=>[person.id,person.full_name]))
+  const employeeName=(id:string|null)=>id ? employeeNames.get(id) ?? 'Employee unavailable' : 'Unassigned'
+  const [showArchive,setShowArchive]=useState(false)
+  const [formCategory,setFormCategory]=useState('')
   const [equipmentItem,setEquipmentItem]=useState<Supply|null>(null)
   const [categoryForm,setCategoryForm]=useState<Category|'new'|null>(null)
   const [editing,setEditing]=useState<Supply|'new'|null>(null)
@@ -33,9 +38,10 @@ export default function Inventory({user}:{user:Profile}) {
   const removeCategory=useAction((category:Category)=>rpc('remove_inventory_category',{
     target:category.id,expected_name:category.name,
   }),keys,()=>{setCategoryId('');setCategoryForm(null)})
-  const saveItem=useAction((data:Record<string,string>)=>rpc('save_inventory_item',{
+  const saveItem=useAction((data:Record<string,string>)=>rpc('save_inventory_item_details',{
     target:editing==='new' ? null : editing?.id,category:data.category,
     label:data.name,item_unit:data.unit,amount:Number(data.quantity),expected_updated_at:editing==='new' ? null : editing?.updated_at,
+    item_description:data.description,item_remarks:data.remarks,serial:data.serial || null,assignee:data.assignee || null,
   }),keys,()=>setEditing(null))
   const adjustStock=useAction(({target,change}:{target:string;change:1|-1})=>
     rpc('adjust_inventory_quantity',{target,change}),[keys[1]])
@@ -44,15 +50,24 @@ export default function Inventory({user}:{user:Profile}) {
   }),[keys[1],keys[2]],()=>setDeleting(null))
   const setTracking=useAction(({category,enabled}:{category:string;enabled:boolean})=>
     rpc('set_inventory_equipment_tracking',{category,enabled}),[keys[0]])
-  const stock=items.data ?? []
+  const allItems=items.data ?? []
   const categoryNames=new Map(categories.data?.map(category=>[category.id,category.name]))
   const trackedCategories=new Set(categories.data?.filter(category=>category.track_equipment).map(category=>category.id))
   const equipmentItems=new Set(equipment.data?.map(unit=>unit.item_id))
+  const activeUnits=new Map<string,Equipment[]>()
+  for (const unit of equipment.data ?? []) {
+    if (unit.returned_at) continue
+    const group=activeUnits.get(unit.item_id) ?? []
+    group.push(unit)
+    activeUnits.set(unit.item_id,group)
+  }
+  const stock=allItems.filter(item=>!equipmentItems.has(item.id) || activeUnits.has(item.id))
+  const archived=equipment.data?.filter(unit=>unit.returned_at) ?? []
   const counts=new Map<string,number>()
   for (const supply of stock) counts.set(supply.category_id,(counts.get(supply.category_id) ?? 0)+1)
   const selectedCategory=categoryNames.get(categoryId)
   const categoryToEdit=categoryForm==='new' ? null : categoryForm
-  const categoryHasSupplies=categoryToEdit && stock.some(item=>item.category_id===categoryToEdit.id)
+  const categoryHasSupplies=categoryToEdit && allItems.some(item=>item.category_id===categoryToEdit.id)
   const categoryBusy=saveCategory.isPending || removeCategory.isPending
   function openCategoryForm(category:Category|'new') {
     saveCategory.reset()
@@ -62,13 +77,28 @@ export default function Inventory({user}:{user:Profile}) {
   }
   const query=search.trim().toLowerCase()
   const visible=stock.filter(item=>(!selectedCategory || item.category_id===categoryId) &&
-    [item.name,item.unit,categoryNames.get(item.category_id)].some(value=>value?.toLowerCase().includes(query)))
+    [item.name,item.unit,item.description,item.remarks,categoryNames.get(item.category_id)].some(value=>value?.toLowerCase().includes(query)))
+  function openItemForm(item:Supply|'new') {
+    saveItem.reset()
+    setFormCategory(item==='new' ? (selectedCategory ? categoryId : categories.data?.[0]?.id ?? '') : item.category_id)
+    setEditing(item)
+  }
+  const equipmentForm=trackedCategories.has(formCategory) || (editing && editing!=='new' && equipmentItems.has(editing.id))
   return <><PageTitle title="Inventory" icon={Box} description="Track office supplies and stock levels.">
-    {editable && <><Button onClick={()=>openCategoryForm('new')}><Plus size={16}/> Add category</Button>
-      <Button variant="primary" disabled={!categories.data?.length} onClick={()=>setEditing('new')}><Plus size={16}/> Add supply</Button></>}
+    <Button aria-pressed={showArchive} onClick={()=>setShowArchive(value=>!value)}>{showArchive ? 'Back to inventory' : 'Equipment archive'}</Button>
+    {editable && !showArchive && <><Button onClick={()=>openCategoryForm('new')}><Plus size={16}/> Add category</Button>
+      <Button variant="primary" disabled={!categories.data?.length} onClick={()=>openItemForm('new')}><Plus size={16}/> {trackedCategories.has(categoryId) ? 'Add equipment' : 'Add item'}</Button></>}
   </PageTitle>
   <ErrorText issue={categories.error || items.error || equipment.error}/>
-  {categories.isPending || items.isPending ? <Busy/> : categories.isSuccess && items.isSuccess && (categories.data.length ? <div className="stack">
+  {categories.isPending || items.isPending || equipment.isPending ? <Busy/> : showArchive ? <Card title="Returned equipment">
+    {archived.length ? <ul className="simple-list">{archived.map(unit=>{
+      const item=allItems.find(record=>record.id===unit.item_id)
+      return <li key={unit.id}><div><strong>{item?.name}</strong><small>{unit.serial_number || 'No serial number'}</small>
+        <small>Last assignment: {employeeName(unit.assigned_to)}</small>
+        {item?.description && <small>Description: {item.description}</small>}{item?.remarks && <small>Remarks: {item.remarks}</small>}
+      </div><small>Returned {new Date(unit.returned_at!).toLocaleDateString(undefined,{timeZone:'Asia/Manila'})}</small></li>
+    })}</ul> : <Empty title="No returned equipment"/>}
+  </Card> : categories.isSuccess && items.isSuccess && equipment.isSuccess && (categories.data.length ? <div className="stack">
     <section aria-labelledby="inventory-categories-title">
       <h2 className="inventory-section-title" id="inventory-categories-title">Categories</h2>
       <div className="inventory-categories" role="group" aria-label="Filter supplies by category">
@@ -80,7 +110,7 @@ export default function Inventory({user}:{user:Profile}) {
           aria-pressed={category.id===categoryId} onClick={()=>setCategoryId(category.id)}>
           <span className="inventory-category-icon"><Layers3 size={18} aria-hidden="true"/></span>
           <strong>{category.name}</strong><small>{supplyCount(counts.get(category.id) ?? 0)}</small>
-          {category.track_equipment && <small>Equipment tracking</small>}
+          <small>{category.track_equipment ? 'Office equipment' : 'Office supplies'}</small>
         </button>)}
       </div>
     </section>
@@ -94,43 +124,52 @@ export default function Inventory({user}:{user:Profile}) {
         {query && <Button size="small" onClick={()=>setSearch('')}>Clear search</Button>}
       </div>
       <ErrorText issue={adjustStock.error}/>
-      {visible.length ? <ul className="inventory-stock" aria-label="Supplies">{visible.map(item=><li key={item.id}>
+      {visible.length ? <ul className="inventory-stock" aria-label="Supplies">{visible.map(item=>{
+        const units=activeUnits.get(item.id) ?? []
+        const isEquipment=trackedCategories.has(item.category_id) || equipmentItems.has(item.id)
+        return <li key={item.id}>
         <span className="inventory-category-icon"><Box size={17} aria-hidden="true"/></span>
-        <div className="inventory-item-name"><strong>{item.name}</strong>{!selectedCategory && <small>{categoryNames.get(item.category_id)}</small>}</div>
-        <div className="inventory-quantity"><strong>{quantityFormat.format(item.quantity)}</strong><small>{item.unit}</small>
-          {item.quantity===0 && <small className="inventory-empty-stock">Out of stock</small>}</div>
+        <div className="inventory-item-name"><strong>{item.name}</strong>{!selectedCategory && <small>{categoryNames.get(item.category_id)}</small>}
+          {isEquipment && <small>Assigned to: {[...new Set(units.map(unit=>employeeName(unit.assigned_to)))].join(', ') || 'Unassigned'}</small>}
+          {item.description && <small>Description: {item.description}</small>}
+          {item.remarks && <small>Remarks: {item.remarks}</small>}
+        </div>
+        <div className="inventory-quantity"><strong>{quantityFormat.format(equipmentItems.has(item.id) ? units.length : item.quantity)}</strong><small>{item.unit}</small>
+          {!isEquipment && item.quantity===0 && <small className="inventory-empty-stock">Out of stock</small>}</div>
         <div className="inventory-stock-actions">
-          {(trackedCategories.has(item.category_id) || equipmentItems.has(item.id)) && <Button size="small"
-            aria-label={'Equipment for '+item.name} onClick={()=>setEquipmentItem(item)}>Equipment</Button>}
+          {isEquipment && <Button size="small" onClick={()=>setEquipmentItem(item)}>
+            {editable ? (units.some(unit=>unit.assigned_to) ? 'Reassign' : 'Assign') : 'View equipment'}
+          </Button>}
           {editable && <>
+          {!isEquipment && <>
           <Button size="icon" aria-label={'Remove one unit of '+item.name} disabled={adjustStock.isPending || item.quantity<1}
             onClick={()=>adjustStock.mutate({target:item.id,change:-1})}><Minus size={16} aria-hidden="true"/></Button>
           <Button size="icon" aria-label={'Add one unit of '+item.name} disabled={adjustStock.isPending || item.quantity>9999999998.99}
             onClick={()=>adjustStock.mutate({target:item.id,change:1})}><Plus size={16} aria-hidden="true"/></Button>
-          <Button size="small" aria-label={'Edit '+item.name} onClick={()=>setEditing(item)}><Pencil size={14}/> Edit</Button>
-          <Button variant="danger" size="icon" aria-label={'Delete '+item.name} title="Delete supply" onClick={()=>{
+          </>}
+          <Button size="small" aria-label={'Edit '+item.name} onClick={()=>openItemForm(item)}><Pencil size={14}/> Edit</Button>
+          {!equipmentItems.has(item.id) && <Button variant="danger" size="icon" aria-label={'Delete '+item.name} title="Delete item" onClick={()=>{
             deleteSupply.reset()
             setDeleting(item)
-          }}><Trash2 size={16} aria-hidden="true"/></Button>
+          }}><Trash2 size={16} aria-hidden="true"/></Button>}
           </>}
         </div>
-      </li>)}</ul> : <Empty title={query ? 'No supplies match your search' : selectedCategory ? 'No supplies in this category' : 'No supplies yet'}/>}
+      </li>})}</ul> : <Empty title={query ? 'No items match your search' : selectedCategory ? 'No active items in this category' : 'No active items yet'}/>}
     </Card>
   </div> : <Card><Empty title="No inventory categories yet"/></Card>)}
   {categoryForm && <Dialog title={categoryToEdit ? 'Edit category' : 'Add category'} close={()=>{if (!categoryBusy) setCategoryForm(null)}}>
     <form className="stack" onSubmit={event=>{
       event.preventDefault()
       const data=values(event.currentTarget)
-      saveCategory.mutate({name:data.name,category:categoryForm,trackEquipment:data.track_equipment==='on'})
+      saveCategory.mutate({name:data.name,category:categoryForm,trackEquipment:data.category_type==='equipment'})
     }}>
     <Field label="Category name"><input name="name" required maxLength={100} defaultValue={categoryToEdit?.name}/></Field>
-    {categoryForm==='new' && <label className="check"><input type="checkbox" name="track_equipment"/> Enable equipment tracking</label>}
-    {categoryToEdit && <div className="actions">
-      <Button size="small" aria-pressed={trackedCategories.has(categoryToEdit.id)} disabled={categoryBusy || setTracking.isPending}
-        onClick={()=>setTracking.mutate({category:categoryToEdit.id,enabled:!trackedCategories.has(categoryToEdit.id)})}>
-        Equipment tracking {trackedCategories.has(categoryToEdit.id) ? 'on' : 'off'}
-      </Button>
-    </div>}
+    <Field label="Category type"><select name="category_type" aria-label="Category type"
+      value={categoryToEdit ? (trackedCategories.has(categoryToEdit.id) ? 'equipment' : 'supplies') : undefined}
+      disabled={categoryBusy || setTracking.isPending}
+      onChange={event=>{if (categoryToEdit) setTracking.mutate({category:categoryToEdit.id,enabled:event.target.value==='equipment'})}}>
+      <option value="supplies">Office supplies</option><option value="equipment">Office equipment</option>
+    </select></Field>
     {categoryHasSupplies && <p className="muted">Move the supplies to another category before removing this category.</p>}
     <ErrorText issue={saveCategory.error || removeCategory.error || setTracking.error}/>
     <div className="dialog-actions">
@@ -142,7 +181,7 @@ export default function Inventory({user}:{user:Profile}) {
   </form></Dialog>}
   {deleting && <Dialog title="Delete supply?" close={()=>{if (!deleteSupply.isPending) setDeleting(null)}}>
     <div className="stack">
-      <p>Delete <strong>{deleting.name}</strong> from Inventory? This also deletes any registered serial numbers and employee assignments for this supply.</p>
+      <p>Delete <strong>{deleting.name}</strong> from Inventory?</p>
       <ErrorText issue={deleteSupply.error}/>
       <div className="dialog-actions">
         <Button disabled={deleteSupply.isPending} onClick={()=>setDeleting(null)}>Cancel</Button>
@@ -151,14 +190,26 @@ export default function Inventory({user}:{user:Profile}) {
     </div>
   </Dialog>}
   {equipmentItem && <EquipmentDialog item={equipmentItem} editable={editable} canAdd={trackedCategories.has(equipmentItem.category_id)}
-    units={equipment.data?.filter(unit=>unit.item_id===equipmentItem.id) ?? []} loading={equipment.isPending}
+    units={activeUnits.get(equipmentItem.id) ?? []} loading={equipment.isPending}
     issue={equipment.error} close={()=>setEquipmentItem(null)}/>}
-  {editing && <Dialog title={editing==='new' ? 'Add supply' : 'Edit supply'} close={()=>setEditing(null)}><form className="form-grid" onSubmit={event=>{event.preventDefault();saveItem.mutate(values(event.currentTarget))}}>
-    <Field label="Supply name" wide><input name="name" required maxLength={160} defaultValue={editing==='new' ? '' : editing.name}/></Field>
-    <Field label="Category" wide><select name="category" aria-label="Category" required defaultValue={editing==='new' ? (selectedCategory ? categoryId : categories.data?.[0]?.id) : editing.category_id}>{categories.data?.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></Field>
-    <Field label="Quantity"><input name="quantity" type="number" min="0" max="9999999999.99" step="0.01" required defaultValue={editing==='new' ? 0 : editing.quantity}/></Field>
-    <Field label="Unit"><input name="unit" required maxLength={40} placeholder="e.g. reams" defaultValue={editing==='new' ? '' : editing.unit}/></Field>
-    <ErrorText issue={saveItem.error}/><div className="dialog-actions wide"><Button variant="primary" type="submit" disabled={saveItem.isPending}>Save supply</Button></div>
+  {editing && <Dialog title={editing==='new' ? (equipmentForm ? 'Add equipment' : 'Add supply') : 'Edit item'} close={()=>setEditing(null)}><form className="form-grid" onSubmit={event=>{event.preventDefault();saveItem.mutate(values(event.currentTarget))}}>
+    <Field label="Item name" wide><input name="name" required maxLength={160} defaultValue={editing==='new' ? '' : editing.name}/></Field>
+    <Field label="Category" wide><select name="category" aria-label="Category" required value={formCategory} onChange={event=>setFormCategory(event.target.value)}>{categories.data?.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></Field>
+    {equipmentForm ? <><input type="hidden" name="quantity" value={editing==='new' ? 1 : editing.quantity}/>
+      <input type="hidden" name="unit" value={editing==='new' ? 'unit' : editing.unit}/></> : <>
+      <Field label="Quantity"><input name="quantity" type="number" min="0" max="9999999999.99" step="0.01" required defaultValue={editing==='new' ? 0 : editing.quantity}/></Field>
+      <Field label="Unit"><input name="unit" required maxLength={40} placeholder="e.g. reams" defaultValue={editing==='new' ? '' : editing.unit}/></Field>
+    </>}
+    {equipmentForm && editing==='new' && <>
+      <Field label="Serial number (optional)"><input name="serial" maxLength={120}/></Field>
+      <Field label="Assigned to"><select name="assignee" aria-label="Assigned to"><option value="">Unassigned</option>
+        {people.data?.map(person=><option key={person.id} value={person.id}>{person.full_name}</option>)}
+      </select></Field>
+    </>}
+    <Field label="Description" wide><textarea name="description" rows={3} maxLength={2000} defaultValue={editing==='new' ? '' : editing.description}/></Field>
+    <Field label="Remarks" wide><input name="remarks" maxLength={300} defaultValue={editing==='new' ? '' : editing.remarks}/></Field>
+    <ErrorText issue={saveItem.error || (equipmentForm && editing==='new' && people.error)}/><div className="dialog-actions wide">
+      <Button variant="primary" type="submit" disabled={saveItem.isPending || Boolean(equipmentForm && editing==='new' && !people.isSuccess)}>Save item</Button></div>
   </form></Dialog>}
   </>
 }
@@ -173,14 +224,17 @@ function EquipmentDialog({item,editable,canAdd,units,loading,issue,close}:{
     target:unit?.id ?? null,item:item.id,serial:data.serial,assignee:data.assignee || null,
     expected_updated_at:unit?.updated_at ?? null,
   }),[keys[2]],()=>setEditing(null))
+  const returnUnit=useAction((record:Equipment)=>rpc('return_inventory_equipment',{
+    target:record.id,expected_updated_at:record.updated_at,
+  }),[keys[2]],()=>{if (units.length===1) close()})
   const names=new Map(people.data?.map(person=>[person.id,person.full_name]))
   function openForm(record:Equipment|'new') {
     save.reset()
     setEditing(record)
   }
-  return <Dialog title={`${item.name} equipment`} close={()=>{if (!save.isPending) close()}}>
+  return <Dialog title={`${item.name} equipment`} close={()=>{if (!save.isPending && !returnUnit.isPending) close()}}>
     {editing ? <form className="stack" onSubmit={event=>{event.preventDefault();save.mutate(values(event.currentTarget))}}>
-      <Field label="Serial number"><input name="serial" required maxLength={120} defaultValue={unit?.serial_number}/></Field>
+      <Field label="Serial number (optional)"><input name="serial" maxLength={120} defaultValue={unit?.serial_number ?? ''}/></Field>
       <Field label="Assigned to"><select name="assignee" aria-label="Assigned to" defaultValue={unit?.assigned_to ?? ''}>
         <option value="">Unassigned</option>
         {unit?.assigned_to && !names.has(unit.assigned_to) && <option value={unit.assigned_to}>Inactive employee</option>}
@@ -192,10 +246,15 @@ function EquipmentDialog({item,editable,canAdd,units,loading,issue,close}:{
         <Button type="submit" variant="primary" disabled={save.isPending || !people.isSuccess}>Save equipment</Button>
       </div>
     </form> : <div className="stack">
-      <ErrorText issue={issue || people.error}/>
+      <ErrorText issue={issue || people.error || returnUnit.error}/>
       {loading || people.isPending ? <Busy/> : !issue && (units.length ? <ul className="simple-list">{units.map(record=><li key={record.id}>
-        <div><strong>{record.serial_number}</strong><small>{record.assigned_to ? names.get(record.assigned_to) ?? 'Employee unavailable' : 'Unassigned'}</small></div>
-        {editable && <Button size="small" aria-label={'Edit equipment '+record.serial_number} onClick={()=>openForm(record)}>Edit</Button>}
+        <div><strong>{record.serial_number || 'No serial number'}</strong><small>{record.assigned_to ? names.get(record.assigned_to) ?? 'Employee unavailable' : 'Unassigned'}</small></div>
+        {editable && <div className="actions">
+          <Button size="small" disabled={returnUnit.isPending} onClick={()=>openForm(record)}>{record.assigned_to ? 'Reassign' : 'Assign'}</Button>
+          <Button size="small" disabled={returnUnit.isPending} onClick={()=>{
+            if (window.confirm('Mark this equipment as returned and move it to the archive?')) returnUnit.mutate(record)
+          }}>Return</Button>
+        </div>}
       </li>)}</ul> : <Empty title="No equipment registered"/>)}
       {editable && canAdd && <div className="actions"><Button variant="primary" onClick={()=>openForm('new')}><Plus size={16}/> Register equipment</Button></div>}
     </div>}

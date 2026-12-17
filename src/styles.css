@@ -549,6 +549,7 @@ progress { width: 100%; accent-color: var(--teal); }
 .inventory-stock { margin: 0; padding: 0; list-style: none; }
 .inventory-stock > li { display: grid; grid-template-columns: auto minmax(0,1fr) minmax(0,8rem) auto; align-items: center; gap: 12px; padding-block: 11px; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
 .inventory-item-name small,.inventory-quantity small { display: block; }
+.inventory-item-name small { white-space: pre-wrap; }
 .inventory-quantity { text-align: end; }
 .inventory-quantity strong { font-size: 1.08rem; font-variant-numeric: tabular-nums; }
 .inventory-quantity .inventory-empty-stock { font-weight: 700; }
