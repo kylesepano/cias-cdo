@@ -1,5 +1,5 @@
 ﻿import { useQuery } from '@tanstack/react-query'
-import { Box, Grid2X2, Layers3, Minus, Pencil, Plus, Search } from 'lucide-react'
+import { Box, Grid2X2, Layers3, Minus, Pencil, Plus, Search, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { pages } from '../calendar-data'
 import { can, db, rpc, useAction, useDirectory, values, type Profile } from '../data'
@@ -23,6 +23,7 @@ export default function Inventory({user}:{user:Profile}) {
   const [equipmentItem,setEquipmentItem]=useState<Supply|null>(null)
   const [categoryForm,setCategoryForm]=useState<Category|'new'|null>(null)
   const [editing,setEditing]=useState<Supply|'new'|null>(null)
+  const [deleting,setDeleting]=useState<Supply|null>(null)
   const [categoryId,setCategoryId]=useState('')
   const [search,setSearch]=useState('')
   const editable=can(user,'directory:edit')
@@ -38,6 +39,9 @@ export default function Inventory({user}:{user:Profile}) {
   }),keys,()=>setEditing(null))
   const adjustStock=useAction(({target,change}:{target:string;change:1|-1})=>
     rpc('adjust_inventory_quantity',{target,change}),[keys[1]])
+  const deleteSupply=useAction((item:Supply)=>rpc('remove_inventory_item',{
+    target:item.id,expected_updated_at:item.updated_at,
+  }),[keys[1],keys[2]],()=>setDeleting(null))
   const setTracking=useAction(({category,enabled}:{category:string;enabled:boolean})=>
     rpc('set_inventory_equipment_tracking',{category,enabled}),[keys[0]])
   const stock=items.data ?? []
@@ -104,6 +108,10 @@ export default function Inventory({user}:{user:Profile}) {
           <Button size="icon" aria-label={'Add one unit of '+item.name} disabled={adjustStock.isPending || item.quantity>9999999998.99}
             onClick={()=>adjustStock.mutate({target:item.id,change:1})}><Plus size={16} aria-hidden="true"/></Button>
           <Button size="small" aria-label={'Edit '+item.name} onClick={()=>setEditing(item)}><Pencil size={14}/> Edit</Button>
+          <Button variant="danger" size="icon" aria-label={'Delete '+item.name} title="Delete supply" onClick={()=>{
+            deleteSupply.reset()
+            setDeleting(item)
+          }}><Trash2 size={16} aria-hidden="true"/></Button>
           </>}
         </div>
       </li>)}</ul> : <Empty title={query ? 'No supplies match your search' : selectedCategory ? 'No supplies in this category' : 'No supplies yet'}/>}
@@ -132,6 +140,16 @@ export default function Inventory({user}:{user:Profile}) {
       <Button variant="primary" type="submit" disabled={categoryBusy}>Save category</Button>
     </div>
   </form></Dialog>}
+  {deleting && <Dialog title="Delete supply?" close={()=>{if (!deleteSupply.isPending) setDeleting(null)}}>
+    <div className="stack">
+      <p>Delete <strong>{deleting.name}</strong> from Inventory? This also deletes any registered serial numbers and employee assignments for this supply.</p>
+      <ErrorText issue={deleteSupply.error}/>
+      <div className="dialog-actions">
+        <Button disabled={deleteSupply.isPending} onClick={()=>setDeleting(null)}>Cancel</Button>
+        <Button variant="danger" disabled={deleteSupply.isPending} onClick={()=>deleteSupply.mutate(deleting)}>Delete supply</Button>
+      </div>
+    </div>
+  </Dialog>}
   {equipmentItem && <EquipmentDialog item={equipmentItem} editable={editable} canAdd={trackedCategories.has(equipmentItem.category_id)}
     units={equipment.data?.filter(unit=>unit.item_id===equipmentItem.id) ?? []} loading={equipment.isPending}
     issue={equipment.error} close={()=>setEquipmentItem(null)}/>}
