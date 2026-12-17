@@ -8,7 +8,7 @@ import { useConfirmation } from '../ui/Confirmation'
 import { PaginatedRows } from '../ui/Pagination'
 
 type Category = {id:string;name:string;track_equipment:boolean}
-type Supply = {id:string;category_id:string;name:string;unit:string;quantity:number;updated_at:string;description:string;remarks:string}
+type Supply = {id:string;category_id:string;name:string;unit:string;quantity:number;updated_at:string;description:string;remarks:string;reorder_threshold:number|null}
 type Equipment = {id:string;item_id:string;serial_number:string|null;assigned_to:string|null;updated_at:string;returned_at:string|null}
 const keys=['inventory-categories','inventory-items','inventory-equipment']
 const quantityFormat=new Intl.NumberFormat(undefined,{maximumFractionDigits:2})
@@ -28,6 +28,7 @@ export default function Inventory({user}:{user:Profile}) {
   const employeeNames=new Map(people.data?.map(person=>[person.id,person.full_name]))
   const employeeName=(id:string|null)=>id ? employeeNames.get(id) ?? 'Employee unavailable' : 'Unassigned'
   const [showArchive,setShowArchive]=useState(false)
+  const [showReorder,setShowReorder]=useState(false)
   const [formCategory,setFormCategory]=useState('')
   const [equipmentItem,setEquipmentItem]=useState<Supply|null>(null)
   const [categoryForm,setCategoryForm]=useState<Category|'new'|null>(null)
@@ -43,10 +44,11 @@ export default function Inventory({user}:{user:Profile}) {
   const removeCategory=useAction((category:Category)=>rpc('remove_inventory_category',{
     target:category.id,expected_name:category.name,
   }),keys,()=>{setCategoryId('');setCategoryForm(null)})
-  const saveItem=useAction((data:Record<string,string>)=>rpc('save_inventory_item_details',{
+  const saveItem=useAction((data:Record<string,string>)=>rpc('save_inventory_item_with_reorder',{
     target:editing==='new' ? null : editing?.id,category:data.category,
     label:data.name,item_unit:data.unit,amount:Number(data.quantity),expected_updated_at:editing==='new' ? null : editing?.updated_at,
     item_description:data.description,item_remarks:data.remarks,serial:data.serial || null,assignee:data.assignee || null,
+    threshold:data.reorder_threshold ? Number(data.reorder_threshold) : null,
   }),keys,()=>setEditing(null))
   const adjustStock=useAction(({target,change}:{target:string;change:1|-1})=>
     rpc('adjust_inventory_quantity',{target,change}),[keys[1]])
@@ -67,6 +69,9 @@ export default function Inventory({user}:{user:Profile}) {
     activeUnits.set(unit.item_id,group)
   }
   const stock=allItems.filter(item=>!equipmentItems.has(item.id) || activeUnits.has(item.id))
+  const needsReorder=(item:Supply)=>!trackedCategories.has(item.category_id) && !equipmentItems.has(item.id) &&
+    item.reorder_threshold!=null && Number(item.quantity)<=Number(item.reorder_threshold)
+  const reorderItems=stock.filter(needsReorder)
   const filteredCategories=(categories.data ?? []).filter(category=>
     categoryType==='all' || category.track_equipment===(categoryType==='equipment'))
   const filteredCategoryIds=new Set(filteredCategories.map(category=>category.id))
@@ -95,12 +100,24 @@ export default function Inventory({user}:{user:Profile}) {
   }
   const equipmentForm=trackedCategories.has(formCategory) || (editing && editing!=='new' && equipmentItems.has(editing.id))
   return <><PageTitle title="Inventory" icon={Box} description="Track office supplies and stock levels.">
-    <Button aria-pressed={showArchive} onClick={()=>setShowArchive(value=>!value)}>{showArchive ? 'Back to inventory' : 'Equipment archive'}</Button>
+    <Button aria-pressed={showReorder} onClick={()=>{setShowReorder(value=>!value);setShowArchive(false)}}>Reorder needed ({reorderItems.length})</Button>
+    <Button aria-pressed={showArchive} onClick={()=>{setShowArchive(value=>!value);setShowReorder(false)}}>{showArchive ? 'Back to inventory' : 'Equipment archive'}</Button>
     {editable && !showArchive && <><Button onClick={()=>openCategoryForm('new')}><Plus size={16}/> Add category</Button>
       <Button variant="primary" disabled={!categories.data?.length} onClick={()=>openItemForm('new')}><Plus size={16}/> {(selectedCategory ? trackedCategories.has(categoryId) : categoryType==='equipment' && Boolean(filteredCategories.length)) ? 'Add equipment' : 'Add item'}</Button></>}
   </PageTitle>
   <ErrorText issue={categories.error || items.error || equipment.error}/>
-  {categories.isPending || items.isPending || equipment.isPending ? <Busy/> : showArchive ? <Card title="Returned equipment">
+  {categories.isPending || items.isPending || equipment.isPending ? <Busy/> : showReorder ? <Card title="Reorder needed"
+    description="Office supplies at or below their reorder threshold, ready for purchase planning.">
+    {reorderItems.length ? <PaginatedRows rows={reorderItems} label="Reorder needed">{rows=><ul className="inventory-stock" aria-label="Supplies needing reorder">{rows.map(item=><li key={item.id}>
+      <span className="inventory-category-icon"><Box size={17} aria-hidden="true"/></span>
+      <div className="inventory-item-name"><strong>{item.name}</strong><small>{categoryNames.get(item.category_id)}</small>
+        <small>Reorder at {quantityFormat.format(item.reorder_threshold!)} {item.unit}</small>
+        {item.description && <small>{item.description}</small>}{item.remarks && <small>{item.remarks}</small>}
+      </div>
+      <div className="inventory-quantity"><strong>{quantityFormat.format(item.quantity)}</strong><small>{item.unit} left</small></div>
+      {editable && <Button size="small" aria-label={'Edit '+item.name} onClick={()=>openItemForm(item)}>Update stock</Button>}
+    </li>)}</ul>}</PaginatedRows> : <Empty title="No supplies need reordering"/>}
+  </Card> : showArchive ? <Card title="Returned equipment">
     {archived.length ? <PaginatedRows rows={archived} label="Returned equipment">{rows=><ul className="simple-list">{rows.map(unit=>{
       const item=allItems.find(record=>record.id===unit.item_id)
       return <li key={unit.id}><div><strong>{item?.name}</strong><small>{unit.serial_number || 'No serial number'}</small>
@@ -153,6 +170,7 @@ export default function Inventory({user}:{user:Profile}) {
           {item.remarks && <small>Remarks: {item.remarks}</small>}
         </div>
         <div className="inventory-quantity"><strong>{quantityFormat.format(equipmentItems.has(item.id) ? units.length : item.quantity)}</strong><small>{item.unit}</small>
+          {needsReorder(item) && <small className="inventory-empty-stock">Reorder needed</small>}
           {!isEquipment && item.quantity===0 && <small className="inventory-empty-stock">Out of stock</small>}</div>
         <div className="inventory-stock-actions">
           {isEquipment && <Button size="small" onClick={()=>setEquipmentItem(item)}>
@@ -218,6 +236,9 @@ export default function Inventory({user}:{user:Profile}) {
       <input type="hidden" name="unit" value={editing==='new' ? 'unit' : editing.unit}/></> : <>
       <Field label="Quantity"><input name="quantity" type="number" min="0" max="9999999999.99" step="0.01" required defaultValue={editing==='new' ? 0 : editing.quantity}/></Field>
       <Field label="Unit"><input name="unit" required maxLength={40} placeholder="e.g. reams" defaultValue={editing==='new' ? '' : editing.unit}/></Field>
+      <Field label="Reorder threshold (optional)" wide><input name="reorder_threshold" type="number" min="0" max="9999999999.99" step="0.01"
+        defaultValue={editing==='new' ? '' : editing.reorder_threshold ?? ''}/></Field>
+      <p className="muted wide">This supply appears in Reorder needed when its quantity reaches or falls below the threshold. Leave blank to turn off reorder tracking.</p>
     </>}
     {equipmentForm && editing==='new' && <>
       <Field label="Serial number (optional)"><input name="serial" maxLength={120}/></Field>
