@@ -48,7 +48,7 @@ async function signedInPage(browser,api) {
 
 const routes=[['/tasks','My tasks'],['/projects','Projects'],['/engagements','Audit engagements'],
   ['/messages','Messages'],['/employees','Employees'],['/leave','Leave'],['/reports','Reports'],['/settings','Settings'],['/profile','My profile']]
-const privilegedSections=['System health','Office information','Staff accounts','Activity log']
+const privilegedSections=['System health','Office information','Staff accounts','Activity log','Reset workspace data']
 const configurationSections=['Announcement categories','Project and task workflows','Audit phases']
 const heading=(page,name)=>page.getByRole('heading',{name,exact:true})
 const navigate=(page,path)=>page.goto(new URL(path,app).href)

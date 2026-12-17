@@ -6,6 +6,7 @@ import { calendarDateFilter } from '../calendar-range'
 import { account,can,capabilities,day,db,downloadCsv,now,pretty,rpc,unwrap,useAction,useDirectory,values,type Alert,type Profile } from '../data'
 import { Avatar,Busy,Button,Card,Dialog,Empty,ErrorText,Field,PageTitle,Status } from '../ui/controls'
 import { useConfirmation } from '../ui/Confirmation'
+import { WorkspaceDataReset } from '../ui/WorkspaceDataReset'
 import { NotificationList } from '../ui/NotificationList'
 import { NotificationPreferences } from '../ui/NotificationPreferences'
 import { useUnreadNotificationCount } from '../notification-data'
@@ -245,6 +246,7 @@ export function Administration({user}:{user:Profile}) {
           </tr>)}</tbody></table></div>}
       </Card>
       <AdministrationActivityLog userId={user.id} accounts={roster.data?.accounts}/>
+      <WorkspaceDataReset/>
     </>}
     <Card title="Calendar categories" icon={CalendarDays} description="Set colors and icons for the ten office categories.">
       <ErrorText issue={categories.error || categorySave.error}/><div className="record-list">{categories.data?.map(category=><form className="record-row category-row" key={category.id}
