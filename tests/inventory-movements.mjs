@@ -92,14 +92,14 @@ try{
   const {properties:rootLink}=await ok(service.auth.admin.generateLink({type:'magiclink',email:rootUser.email}))
   const rootAPI=client();const{session:rootSession}=await ok(rootAPI.auth.verifyOtp({type:'magiclink',token_hash:rootLink.hashed_token}))
   const claims=Buffer.from(rootSession.access_token.split('.')[1],'base64url').toString('utf8').replaceAll("'","''")
-  const resetSQL=`begin; select set_config('request.jwt.claims','${claims}',true); select set_config('request.jwt.claim.sub','${superadmin.id}',true); select public.reset_workspace_data('inventory','DELETE DATA'); do $$ begin if exists(select 1 from public.inventory_movements) then raise exception 'Ledger not reset'; end if; end $$; rollback;`
+  const resetSQL=`begin; select set_config('request.jwt.claims','${claims}',true); select set_config('request.jwt.claim.sub','${superadmin.id}',true); select public.reset_workspace_data('inventory','DELETE DATA'); do $$ begin if exists(select 1 from public.inventory_movements) or exists(select 1 from public.inventory_equipment_history) then raise exception 'Inventory histories not reset'; end if; end $$; rollback;`
   execFileSync('docker',['exec','-i','supabase_db_cias-cdo','psql','-U','postgres','-v','ON_ERROR_STOP=1','-qAt'],{input:resetSQL,encoding:'utf8',stdio:['pipe','pipe','pipe']})
   await rootAPI.auth.signOut()
   assert.equal((await ledger()).length,12)
   console.log('PASS reset: inventory reset includes ledger; reset test rolled back without changing existing data.')
 }finally{
   await browser?.close()
-  if(items.length){await service.from('inventory_equipment').delete().in('item_id',items);await service.from('inventory_movements').delete().in('item_id',items);await service.from('inventory_items').delete().in('id',items)}
+  if(items.length){await service.from('inventory_equipment_history').delete().in('item_id',items);await service.from('inventory_equipment').delete().in('item_id',items);await service.from('inventory_movements').delete().in('item_id',items);await service.from('inventory_items').delete().in('id',items)}
   if(categories.length)await service.from('inventory_categories').delete().in('id',categories)
   for(const id of users.reverse())await service.auth.admin.deleteUser(id)
 }

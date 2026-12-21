@@ -1,17 +1,17 @@
 ﻿import { useQuery } from '@tanstack/react-query'
-import { Archive, Box, CheckCircle2, CircleAlert, History, Layers3, Minus, Monitor, Pencil, Plus, Search, Trash2 } from 'lucide-react'
+import { Archive, Box, CheckCircle2, CircleAlert, History, Layers3, Minus, Monitor, Pencil, Plus, Search, Trash2, Wrench } from 'lucide-react'
 import { useState } from 'react'
 import { pages } from '../calendar-data'
-import { can, db, rpc, useAction, useDirectory, values, type Profile } from '../data'
+import { can, db, now, rpc, useAction, useDirectory, values, type Profile } from '../data'
 import { Busy, Button, Card, Dialog, Empty, ErrorText, Field, PageTitle } from '../ui/controls'
 import { useConfirmation } from '../ui/Confirmation'
 import { PaginatedRows } from '../ui/Pagination'
 import { StockHistory, StockTransaction, type StockKind } from './InventoryMovements'
+import { EquipmentCondition, EquipmentMaintenance, type Equipment } from './EquipmentMaintenance'
 
 type Category = {id:string;name:string;track_equipment:boolean}
 type Supply = {id:string;category_id:string;name:string;unit:string;quantity:number;updated_at:string;description:string;remarks:string;reorder_threshold:number|null}
-type Equipment = {id:string;item_id:string;serial_number:string|null;assigned_to:string|null;updated_at:string;returned_at:string|null}
-const keys=['inventory-categories','inventory-items','inventory-equipment','inventory-movements']
+const keys=['inventory-categories','inventory-items','inventory-equipment','inventory-movements','equipment-history']
 const quantityFormat=new Intl.NumberFormat(undefined,{maximumFractionDigits:2})
 const categoryTypes=[['all','Both'],['equipment','Office equipment'],['supplies','Office supplies']] as const
 
@@ -24,12 +24,13 @@ export default function Inventory({user}:{user:Profile}) {
   const categories=useQuery({queryKey:[keys[0]],queryFn:()=>pages<Category>((a,b)=>db.from('inventory_categories').select('id,name,track_equipment').order('name').order('id').range(a,b))})
   const items=useQuery({queryKey:[keys[1]],queryFn:()=>pages<Supply>((a,b)=>db.from('inventory_items').select('*').order('name').order('id').range(a,b))})
   const equipment=useQuery({queryKey:[keys[2]],queryFn:()=>pages<Equipment>((a,b)=>db.from('inventory_equipment')
-    .select('id,item_id,serial_number,assigned_to,updated_at,returned_at').order('id').range(a,b))})
+    .select('id,item_id,serial_number,assigned_to,updated_at,returned_at,condition,last_maintained_on,next_maintenance_on').order('id').range(a,b))})
   const people=useDirectory()
   const employeeNames=new Map(people.data?.map(person=>[person.id,person.full_name]))
   const employeeName=(id:string|null)=>id ? employeeNames.get(id) ?? 'Employee unavailable' : 'Unassigned'
   const [showArchive,setShowArchive]=useState(false)
   const [showHistory,setShowHistory]=useState(false)
+  const [archiveDetails,setArchiveDetails]=useState<Equipment|null>(null)
   const [transaction,setTransaction]=useState<{item:Supply;kind:StockKind}|null>(null)
   const [showReorder,setShowReorder]=useState(false)
   const [formCategory,setFormCategory]=useState('')
@@ -93,15 +94,26 @@ export default function Inventory({user}:{user:Profile}) {
     setCategoryForm(category)
   }
   const assignedUnits=[...activeUnits.values()].flat().filter(unit=>unit.assigned_to).length
-  const availableUnits=[...activeUnits.values()].flat().filter(unit=>!unit.assigned_to).length
+  const availableUnits=[...activeUnits.values()].flat().filter(unit=>!unit.assigned_to && unit.condition==='working').length
+  const repairUnits=[...activeUnits.values()].flat().filter(unit=>unit.condition==='for_repair')
+  const dueUnits=[...activeUnits.values()].flat().filter(unit=>unit.next_maintenance_on && unit.next_maintenance_on<=now().plus({days:30}).toISODate()!).sort((a,b)=>a.next_maintenance_on!.localeCompare(b.next_maintenance_on!))
+  function matchesStatus(item:Supply) {
+    const units=activeUnits.get(item.id) ?? []
+    if(stockStatus==='all')return true
+    if(stockStatus==='repair')return units.some(unit=>unit.condition==='for_repair')
+    if(stockStatus==='assigned')return units.some(unit=>unit.assigned_to)
+    if(stockStatus==='available' && equipmentItems.has(item.id))return units.some(unit=>!unit.assigned_to && unit.condition==='working')
+    return itemStatus(item)===stockStatus
+  }
   function itemStatus(item:Supply) {
     if (needsReorder(item)) return 'low'
+    if (activeUnits.get(item.id)?.some(unit=>unit.condition==='for_repair')) return 'repair'
     if (equipmentItems.has(item.id)) return activeUnits.get(item.id)?.some(unit=>unit.assigned_to) ? 'assigned' : 'available'
     return Number(item.quantity)>0 ? 'available' : 'empty'
   }
-  const statusLabels:Record<string,string>={low:'Low stock',assigned:'Assigned',available:'Available',empty:'Out of stock'}
+  const statusLabels:Record<string,string>={low:'Low stock',assigned:'Assigned',available:'Available',empty:'Out of stock',repair:'For repair'}
   const query=search.trim().toLowerCase()
-  const visible=filteredStock.filter(item=>(!selectedCategory || item.category_id===categoryId) && (stockStatus==='all' || (stockStatus==='available' && equipmentItems.has(item.id) ? activeUnits.get(item.id)?.some(unit=>!unit.assigned_to) : itemStatus(item)===stockStatus)) &&
+  const visible=filteredStock.filter(item=>(!selectedCategory || item.category_id===categoryId) && matchesStatus(item) &&
     [item.name,item.unit,item.description,item.remarks,categoryNames.get(item.category_id)].some(value=>value?.toLowerCase().includes(query)))
   function openItemForm(item:Supply|'new') {
     saveItem.reset()
@@ -122,6 +134,7 @@ export default function Inventory({user}:{user:Profile}) {
       {label:'Active items',value:stock.length,note:'Equipment and supply records',icon:Box,tone:'blue',click:()=>{setStockStatus('all');setCategoryType('all');setCategoryId('');setShowArchive(false);setShowHistory(false);setShowReorder(false)}},
       {label:'Available equipment',value:availableUnits,note:'Unassigned equipment units',icon:CheckCircle2,tone:'green',click:()=>{setStockStatus('available');setCategoryType('equipment');setCategoryId('');setShowArchive(false);setShowHistory(false);setShowReorder(false)}},
       {label:'Assigned equipment',value:assignedUnits,note:'Units assigned to employees',icon:Monitor,tone:'blue',click:()=>{setStockStatus('assigned');setCategoryType('equipment');setCategoryId('');setShowArchive(false);setShowHistory(false);setShowReorder(false)}},
+      {label:'For repair',value:repairUnits.length,note:'Equipment needing attention',icon:Wrench,tone:'amber',click:()=>{setStockStatus('repair');setCategoryType('equipment');setCategoryId('');setShowArchive(false);setShowHistory(false);setShowReorder(false)}},
       {label:'Low stock',value:reorderItems.length,note:'Supplies needing reorder',icon:CircleAlert,tone:'amber',click:()=>{setShowReorder(true);setShowArchive(false);setShowHistory(false)}},
       {label:'Returned',value:archived.length,note:'Equipment in the archive',icon:Archive,tone:'slate',click:()=>{setShowArchive(true);setShowReorder(false);setShowHistory(false)}},
     ].map(({label,value,note,icon:Icon,tone,click})=><button type="button" className={'inventory-metric '+tone} key={label} onClick={click}>
@@ -145,7 +158,7 @@ export default function Inventory({user}:{user:Profile}) {
       return <li key={unit.id}><div><strong>{item?.name}</strong><small>{unit.serial_number || 'No serial number'}</small>
         <small>Last assignment: {employeeName(unit.assigned_to)}</small>
         {item?.description && <small>Description: {item.description}</small>}{item?.remarks && <small>Remarks: {item.remarks}</small>}
-      </div><small>Returned {new Date(unit.returned_at!).toLocaleDateString(undefined,{timeZone:'Asia/Manila'})}</small></li>
+      </div><div className="stack"><small>Returned {new Date(unit.returned_at!).toLocaleDateString(undefined,{timeZone:'Asia/Manila'})}</small><Button size="small" onClick={()=>setArchiveDetails(unit)}>View history</Button></div></li>
     })}</ul>}</PaginatedRows> : <Empty title="No returned equipment"/>}
   </Card> : categories.isSuccess && items.isSuccess && equipment.isSuccess && (categories.data.length ? <div className="stack">
     <Card title={selectedCategory ?? allItemsLabel} description={supplyCount(visible.length)} className="inventory-items-panel"
@@ -184,7 +197,7 @@ export default function Inventory({user}:{user:Profile}) {
                 <Button size="icon" title="Receive stock" aria-label={'Receive stock: '+item.name} disabled={item.quantity>=9999999999.99} onClick={()=>setTransaction({item,kind:'in'})}><Plus size={14}/></Button>
               </div>}
             </td>
-            <td><span className={'inventory-status '+status}>{statusLabels[status]}</span></td>
+            <td><span className={'inventory-status '+(status==='repair' ? 'low' : status)}>{statusLabels[status]}</span>{units.some(unit=>unit.condition==='for_repair') && <small>{units.filter(unit=>unit.condition==='for_repair').length} for repair</small>}</td>
             <td><div className="inventory-table-actions">
               {isEquipment && <Button size="small" onClick={()=>setEquipmentItem(item)}>{editable ? (units.some(unit=>unit.assigned_to) ? 'Reassign' : 'Assign') : 'View equipment'}</Button>}
               {editable && <>{!isEquipment && <Button size="small" onClick={()=>setTransaction({item,kind:'adjustment'})} aria-label={'Adjust stock: '+item.name}>Adjust</Button>}<Button size="icon" title="Edit item" aria-label={'Edit '+item.name} onClick={()=>openItemForm(item)}><Pencil size={15}/></Button>
@@ -210,6 +223,14 @@ export default function Inventory({user}:{user:Profile}) {
       {reorderItems.length ? <ul className="inventory-purchase-list">{reorderItems.slice(0,4).map(item=><li key={item.id}><div><strong>{item.name}</strong><small>Reorder threshold: {quantityFormat.format(item.reorder_threshold!)} {item.unit}</small></div><span className="inventory-status low">{quantityFormat.format(item.quantity)} {item.unit} left</span></li>)}</ul> : <p className="muted">Stock levels are above their configured reorder thresholds.</p>}
     </Card>
   </div>}
+  {!showArchive && !showReorder && !showHistory && <Card title="Equipment maintenance" icon={Wrench}
+    description="Scheduled maintenance due within 30 days, including overdue equipment. Returned equipment is excluded.">
+    {dueUnits.length ? <PaginatedRows rows={dueUnits} label="Maintenance due">{rows=><ul className="simple-list equipment-due-list">{rows.map(unit=><li key={unit.id}>
+      <div><strong>{allItems.find(item=>item.id===unit.item_id)?.name ?? 'Equipment'}</strong><small>{unit.serial_number || 'No serial number'} / {employeeName(unit.assigned_to)}</small><EquipmentCondition unit={unit}/></div>
+      <Button size="small" onClick={()=>{const item=allItems.find(item=>item.id===unit.item_id);if(item)setEquipmentItem(item)}}>View equipment</Button>
+    </li>)}</ul>}</PaginatedRows> : <Empty title="No maintenance due within 30 days"/>}
+  </Card>}
+  {archiveDetails && <Dialog title="Returned equipment history" close={()=>setArchiveDetails(null)}><EquipmentMaintenance unit={archiveDetails} editable={false}/></Dialog>}
   {transaction && <StockTransaction item={transaction.item} initialKind={transaction.kind} close={()=>setTransaction(null)}/>}
   {categoryForm && <Dialog title={categoryToEdit ? 'Edit category' : 'Add category'} close={()=>{if (!categoryBusy) setCategoryForm(null)}}>
     <form className="stack" onSubmit={event=>{
@@ -278,21 +299,23 @@ function EquipmentDialog({item,editable,canAdd,units,loading,issue,close}:{
   const confirm=useConfirmation()
   const people=useDirectory()
   const [editing,setEditing]=useState<Equipment|'new'|null>(null)
+  const [maintenanceId,setMaintenanceId]=useState<string|null>(null)
+  const maintenanceUnit=units.find(record=>record.id===maintenanceId)
   const unit=editing==='new' ? null : editing
   const save=useAction((data:Record<string,string>)=>rpc('save_inventory_equipment',{
     target:unit?.id ?? null,item:item.id,serial:data.serial,assignee:data.assignee || null,
     expected_updated_at:unit?.updated_at ?? null,
-  }),[keys[2]],()=>setEditing(null))
+  }),[keys[2],keys[4]],()=>setEditing(null))
   const returnUnit=useAction((record:Equipment)=>rpc('return_inventory_equipment',{
     target:record.id,expected_updated_at:record.updated_at,
-  }),[keys[2]],()=>{if (units.length===1) close()})
+  }),[keys[2],keys[4]],()=>{if (units.length===1) close()})
   const names=new Map(people.data?.map(person=>[person.id,person.full_name]))
   function openForm(record:Equipment|'new') {
     save.reset()
     setEditing(record)
   }
   return <Dialog title={`${item.name} equipment`} close={()=>{if (!save.isPending && !returnUnit.isPending) close()}}>
-    {editing ? <form className="stack" onSubmit={event=>{event.preventDefault();save.mutate(values(event.currentTarget))}}>
+    {maintenanceUnit ? <div className="stack"><Button size="small" onClick={()=>setMaintenanceId(null)}>Back to equipment</Button><EquipmentMaintenance key={maintenanceUnit.id} unit={maintenanceUnit} editable={editable}/></div> : editing ? <form className="stack" onSubmit={event=>{event.preventDefault();save.mutate(values(event.currentTarget))}}>
       <Field label="Serial number (optional)"><input name="serial" maxLength={120} defaultValue={unit?.serial_number ?? ''}/></Field>
       <Field label="Assigned to"><select name="assignee" aria-label="Assigned to" defaultValue={unit?.assigned_to ?? ''}>
         <option value="">Unassigned</option>
@@ -307,14 +330,16 @@ function EquipmentDialog({item,editable,canAdd,units,loading,issue,close}:{
     </form> : <div className="stack">
       <ErrorText issue={issue || people.error || returnUnit.error}/>
       {loading || people.isPending ? <Busy/> : !issue && (units.length ? <ul className="simple-list">{units.map(record=><li key={record.id}>
-        <div><strong>{record.serial_number || 'No serial number'}</strong><small>{record.assigned_to ? names.get(record.assigned_to) ?? 'Employee unavailable' : 'Unassigned'}</small></div>
-        {editable && <div className="actions">
+        <div><strong>{record.serial_number || 'No serial number'}</strong><small>{record.assigned_to ? names.get(record.assigned_to) ?? 'Employee unavailable' : 'Unassigned'}</small><EquipmentCondition unit={record}/></div>
+        <div className="actions">
+          <Button size="small" onClick={()=>setMaintenanceId(record.id)}>Maintenance &amp; history</Button>
+          {editable && <>
           <Button size="small" disabled={returnUnit.isPending} onClick={()=>openForm(record)}>{record.assigned_to ? 'Reassign' : 'Assign'}</Button>
           <Button size="small" disabled={returnUnit.isPending} onClick={()=>confirm({
             title:'Return equipment?',detail:<>Mark <strong>{item.name}{record.serial_number && ` (${record.serial_number})`}</strong> as returned and move it to the Equipment archive.</>,
             action:'Return equipment',onConfirm:()=>returnUnit.mutate(record),
           })}>Return</Button>
-        </div>}
+        </>} </div>
       </li>)}</ul> : <Empty title="No equipment registered"/>)}
       {editable && canAdd && <div className="actions"><Button variant="primary" onClick={()=>openForm('new')}><Plus size={16}/> Register equipment</Button></div>}
     </div>}

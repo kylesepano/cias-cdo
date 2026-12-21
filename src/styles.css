@@ -906,3 +906,15 @@ progress { width: 100%; accent-color: var(--teal); }
 .inventory-balance-preview { display: grid; align-content: center; gap: 6px; padding: 12px; border-radius: 8px; background: color-mix(in srgb,var(--teal) 8%,transparent); }
 .inventory-balance-preview small { color: var(--muted); }
 .inventory-balance-preview strong { font-size: 1.15rem; }
+.inventory-overview { grid-template-columns: repeat(6,minmax(0,1fr)); }
+.equipment-condition { display: grid; justify-items: start; gap: 5px; margin-top: 6px; }
+.equipment-condition small { color: var(--muted); }
+.equipment-condition .equipment-due { font-weight: 700; color: #9c721a; }
+.equipment-history { list-style: none; margin: 0; padding: 0; }
+.equipment-history > li { border-left: 2px solid var(--line); padding: 4px 0 18px 16px; margin-left: 7px; }
+.equipment-history small { display: block; color: var(--muted); margin-top: 5px; font-size: .75rem; }
+.equipment-history p { white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 8px; font-size: .85rem; }
+.equipment-due-list > li { flex-wrap: wrap; gap: 12px; }
+:root[data-theme="dark"] .equipment-condition .equipment-due { color: #e6bd67; }
+@media(max-width:1400px) { .inventory-overview { grid-template-columns: repeat(3,minmax(0,1fr)); } }
+@media(max-width:700px) { .inventory-overview { grid-template-columns: repeat(2,minmax(0,1fr)); } }

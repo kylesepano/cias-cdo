@@ -191,3 +191,15 @@ Stock history provides category, date, and transaction filters, pagination, reco
 Verification: migration applied to local Supabase; `npm run test:inventory` covers persisted transactions, invalid/unauthorized requests, negative stock, concurrent/stale requests, protected history, equipment exclusion, UI forms, CSV filtering, reload, desktop/mobile and dark mode, and inventory reset in a rolled-back transaction. Production build includes TypeScript validation. Hosted deployment is not performed by this milestone.
 
 Next inventory milestone: equipment condition and maintenance history (working/for repair/returned), with permission-checked updates and maintenance dates. No maintenance or purchase-order workflow is included in this slice. The broader enhancement plan's pending office policy/configuration decisions remain unchanged.
+
+## Equipment condition and maintenance — December 21, 2026
+
+Delivered equipment-level Working / For repair conditions, condition inspections with required notes, completed maintenance entries, last-maintained and next-due dates, and paginated history. Ordinary staff can view history; `directory:edit` controls writes. Each entry stores actor/name, serial/item snapshots, condition transition and scheduling fields in the same transaction. Version checks and row locks reject stale/concurrent changes. Registration and existing Return actions automatically record history; returned equipment remains read-only in the archive with accessible history.
+
+Inventory shows a For repair count/filter and excludes repair units from available equipment. The maintenance queue lists due/overdue equipment and schedules within the next 30 days in Philippine time. Inspections can retain an existing overdue schedule. Completed maintenance can clear or replace it. Maintenance does not change assignments or supply quantities.
+
+Migration `202611190077_equipment_maintenance.sql` adds condition/date fields, immutable history, triggers, the maintenance RPC, and compatibility with explicit superadmin Inventory/All resets. Existing active equipment defaults to Working with an explicit starting-history note asking staff to confirm its physical condition; previous service records are unavailable. Existing returned equipment is recorded as Returned.
+
+Verification: new API/browser runner `npm run test:equipment` checks condition/maintenance persistence, required notes/dates, overdue inspections, stale/concurrent requests, history RLS and immutability, assignment preservation, scheduling/clearing, due queue, filters, refresh, pagination, reader-only history, return/archive behavior, mobile and dark mode. Stock movement regression testing includes the additional history in reset coverage and fixture cleanup. Migration 077 is applied locally; hosted deployment remains pending.
+
+Next inventory milestone: equipment-register and maintenance-history reports with CSV exports and date/category filters. Automated reminders, service costs, purchasing workflows, and external integrations remain outside this milestone.
