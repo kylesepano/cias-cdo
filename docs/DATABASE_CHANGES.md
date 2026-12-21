@@ -202,3 +202,13 @@ Movement names, units, categories, actors and recipients are snapshots. Their ID
 Apply `202611190077_equipment_maintenance.sql` before deploying the updated frontend. It adds Working / For repair condition and maintenance dates to `inventory_equipment`, the snapshot table `inventory_equipment_history`, automatic registration/return history, and the permission/version-checked `record_equipment_maintenance` RPC. Explicit superadmin Inventory/All resets include this history. No environment variables or external services are added.
 
 Existing active units default to Working, with a starting entry that explicitly asks staff to confirm the physical condition. Existing returned units start with Returned history. Previous maintenance cannot be reconstructed. Completed maintenance changes the last-service date; inspections preserve it and may retain an existing overdue schedule. Returned units cannot receive new inspection/maintenance entries. Ordinary equipment assignments and returns retain their existing APIs and optimistic concurrency checks.
+
+## Equipment register and maintenance reports
+
+This milestone changes no database schema. It uses `inventory_equipment`, current item/category/employee data, and `inventory_equipment_history` under existing RLS. Deploy the frontend after migrations through `202611190077_equipment_maintenance.sql` are applied. No new environment variables are required.
+
+Report category means the current category, not the category at the time of a historical event. Deleted source items retain their existing history snapshots and appear under Unavailable / deleted item. Register date filters apply only to the chosen maintenance or return date; no registration/purchase dates are invented. These are current-register/event-history reports, not historical inventory balance reports.
+
+## Monthly supply summaries
+
+No migration is added. Consumption reads `inventory_movements` by transaction month; planning also reads current inventory/category/equipment data. Existing migrations through 077 remain the frontend prerequisites. Historical rows group by saved item ID, category ID and exact unit. Planning sums issues for the current item/unit without conversion; quantities and thresholds are current rather than historical. Current supplies with no recorded activity show zero recorded usage, not a claim that actual consumption was zero before tracking. No historical opening/closing stock is reconstructed.

@@ -79,7 +79,7 @@ export function useAction<T = void>(run: (input: T) => Promise<unknown>, keys: s
 export const failure = (issue: unknown) => issue instanceof Error ? issue.message : ''
 export function values(form: HTMLFormElement) { return Object.fromEntries(new FormData(form)) as Record<string,string> }
 export function downloadCsv(rows: Record<string, unknown>[], filename: string) {
-  const url = URL.createObjectURL(new Blob([Papa.unparse(rows,{escapeFormulae:true})],{type:'text/csv;charset=utf-8'}))
+  const url = URL.createObjectURL(new Blob([Papa.unparse(rows,{escapeFormulae:/^[=+\-@\t\r]/})],{type:'text/csv;charset=utf-8'}))
   const link = document.createElement('a')
   link.href = url
   link.download = filename

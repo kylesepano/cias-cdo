@@ -1,5 +1,5 @@
 ﻿import { useQuery } from '@tanstack/react-query'
-import { Archive, Box, CheckCircle2, CircleAlert, History, Layers3, Minus, Monitor, Pencil, Plus, Search, Trash2, Wrench } from 'lucide-react'
+import { Archive, BarChart3, Box, CheckCircle2, CircleAlert, FileSpreadsheet, History, Layers3, Minus, Monitor, Pencil, Plus, Search, Trash2, Wrench } from 'lucide-react'
 import { useState } from 'react'
 import { pages } from '../calendar-data'
 import { can, db, now, rpc, useAction, useDirectory, values, type Profile } from '../data'
@@ -8,6 +8,8 @@ import { useConfirmation } from '../ui/Confirmation'
 import { PaginatedRows } from '../ui/Pagination'
 import { StockHistory, StockTransaction, type StockKind } from './InventoryMovements'
 import { EquipmentCondition, EquipmentMaintenance, type Equipment } from './EquipmentMaintenance'
+import { EquipmentReports } from './EquipmentReports'
+import { SupplySummary } from './SupplySummary'
 
 type Category = {id:string;name:string;track_equipment:boolean}
 type Supply = {id:string;category_id:string;name:string;unit:string;quantity:number;updated_at:string;description:string;remarks:string;reorder_threshold:number|null}
@@ -30,6 +32,8 @@ export default function Inventory({user}:{user:Profile}) {
   const employeeName=(id:string|null)=>id ? employeeNames.get(id) ?? 'Employee unavailable' : 'Unassigned'
   const [showArchive,setShowArchive]=useState(false)
   const [showHistory,setShowHistory]=useState(false)
+  const [showReports,setShowReports]=useState(false)
+  const [showSupplySummary,setShowSupplySummary]=useState(false)
   const [archiveDetails,setArchiveDetails]=useState<Equipment|null>(null)
   const [transaction,setTransaction]=useState<{item:Supply;kind:StockKind}|null>(null)
   const [showReorder,setShowReorder]=useState(false)
@@ -122,26 +126,28 @@ export default function Inventory({user}:{user:Profile}) {
   }
   const equipmentForm=trackedCategories.has(formCategory) || (editing && editing!=='new' && equipmentItems.has(editing.id))
   return <div className="inventory-workspace"><PageTitle title="Office Inventory" icon={Box} description="Manage office equipment, assignments, and everyday supplies.">
-    <Button aria-pressed={showReorder} onClick={()=>{setShowReorder(value=>!value);setShowArchive(false);setShowHistory(false)}}>Reorder needed ({reorderItems.length})</Button>
-    <Button aria-pressed={showArchive} onClick={()=>{setShowArchive(value=>!value);setShowReorder(false);setShowHistory(false)}}>{showArchive ? 'Back to inventory' : 'Equipment archive'}</Button>
+    <Button aria-pressed={showReorder} onClick={()=>{setShowReorder(value=>!value);setShowArchive(false);setShowHistory(false);setShowReports(false);setShowSupplySummary(false)}}>Reorder needed ({reorderItems.length})</Button>
+    <Button aria-pressed={showArchive} onClick={()=>{setShowArchive(value=>!value);setShowReorder(false);setShowHistory(false);setShowReports(false);setShowSupplySummary(false)}}>{showArchive ? 'Back to inventory' : 'Equipment archive'}</Button>
     {editable && !showArchive && <><Button onClick={()=>openCategoryForm('new')}><Plus size={16}/> Add category</Button>
       <Button variant="primary" disabled={!categories.data?.length} onClick={()=>openItemForm('new')}><Plus size={16}/> {(selectedCategory ? trackedCategories.has(categoryId) : categoryType==='equipment' && Boolean(filteredCategories.length)) ? 'Add equipment' : 'Add item'}</Button></>}
-    <Button aria-pressed={showHistory} onClick={()=>{setShowHistory(value=>!value);setShowArchive(false);setShowReorder(false)}}><History size={16}/> Stock history</Button>
+    <Button aria-pressed={showSupplySummary} onClick={()=>{setShowSupplySummary(value=>!value);setShowReports(false);setShowHistory(false);setShowArchive(false);setShowReorder(false)}}><BarChart3 size={16}/> Supply summaries</Button>
+    <Button aria-pressed={showReports} onClick={()=>{setShowReports(value=>!value);setShowSupplySummary(false);setShowHistory(false);setShowArchive(false);setShowReorder(false)}}><FileSpreadsheet size={16}/> Equipment reports</Button>
+    <Button aria-pressed={showHistory} onClick={()=>{setShowHistory(value=>!value);setShowReports(false);setShowSupplySummary(false);setShowArchive(false);setShowReorder(false)}}><History size={16}/> Stock history</Button>
   </PageTitle>
-  <ErrorText issue={categories.error || items.error || equipment.error}/>
+  <ErrorText issue={categories.error || items.error || equipment.error || (showReports && people.error)}/>
   {!items.isPending && !equipment.isPending && !categories.isPending && <section className="inventory-overview" aria-label="Inventory overview">
     {[
-      {label:'Active items',value:stock.length,note:'Equipment and supply records',icon:Box,tone:'blue',click:()=>{setStockStatus('all');setCategoryType('all');setCategoryId('');setShowArchive(false);setShowHistory(false);setShowReorder(false)}},
-      {label:'Available equipment',value:availableUnits,note:'Unassigned equipment units',icon:CheckCircle2,tone:'green',click:()=>{setStockStatus('available');setCategoryType('equipment');setCategoryId('');setShowArchive(false);setShowHistory(false);setShowReorder(false)}},
-      {label:'Assigned equipment',value:assignedUnits,note:'Units assigned to employees',icon:Monitor,tone:'blue',click:()=>{setStockStatus('assigned');setCategoryType('equipment');setCategoryId('');setShowArchive(false);setShowHistory(false);setShowReorder(false)}},
-      {label:'For repair',value:repairUnits.length,note:'Equipment needing attention',icon:Wrench,tone:'amber',click:()=>{setStockStatus('repair');setCategoryType('equipment');setCategoryId('');setShowArchive(false);setShowHistory(false);setShowReorder(false)}},
-      {label:'Low stock',value:reorderItems.length,note:'Supplies needing reorder',icon:CircleAlert,tone:'amber',click:()=>{setShowReorder(true);setShowArchive(false);setShowHistory(false)}},
-      {label:'Returned',value:archived.length,note:'Equipment in the archive',icon:Archive,tone:'slate',click:()=>{setShowArchive(true);setShowReorder(false);setShowHistory(false)}},
+      {label:'Active items',value:stock.length,note:'Equipment and supply records',icon:Box,tone:'blue',click:()=>{setStockStatus('all');setCategoryType('all');setCategoryId('');setShowArchive(false);setShowHistory(false);setShowReports(false);setShowSupplySummary(false);setShowReorder(false)}},
+      {label:'Available equipment',value:availableUnits,note:'Unassigned equipment units',icon:CheckCircle2,tone:'green',click:()=>{setStockStatus('available');setCategoryType('equipment');setCategoryId('');setShowArchive(false);setShowHistory(false);setShowReports(false);setShowSupplySummary(false);setShowReorder(false)}},
+      {label:'Assigned equipment',value:assignedUnits,note:'Units assigned to employees',icon:Monitor,tone:'blue',click:()=>{setStockStatus('assigned');setCategoryType('equipment');setCategoryId('');setShowArchive(false);setShowHistory(false);setShowReports(false);setShowSupplySummary(false);setShowReorder(false)}},
+      {label:'For repair',value:repairUnits.length,note:'Equipment needing attention',icon:Wrench,tone:'amber',click:()=>{setStockStatus('repair');setCategoryType('equipment');setCategoryId('');setShowArchive(false);setShowHistory(false);setShowReports(false);setShowSupplySummary(false);setShowReorder(false)}},
+      {label:'Low stock',value:reorderItems.length,note:'Supplies needing reorder',icon:CircleAlert,tone:'amber',click:()=>{setShowReorder(true);setShowArchive(false);setShowHistory(false);setShowReports(false);setShowSupplySummary(false)}},
+      {label:'Returned',value:archived.length,note:'Equipment in the archive',icon:Archive,tone:'slate',click:()=>{setShowArchive(true);setShowReorder(false);setShowHistory(false);setShowReports(false);setShowSupplySummary(false)}},
     ].map(({label,value,note,icon:Icon,tone,click})=><button type="button" className={'inventory-metric '+tone} key={label} onClick={click}>
       <span className="inventory-metric-icon"><Icon size={23}/></span><span><small>{label}</small><strong>{quantityFormat.format(value)}</strong><span>{note}</span></span>
     </button>)}
   </section>}
-  {categories.isPending || items.isPending || equipment.isPending ? <Busy/> : showHistory ? <StockHistory categories={categories.data ?? []}/> : showReorder ? <Card title="Reorder needed"
+  {categories.isPending || items.isPending || equipment.isPending ? <Busy/> : showSupplySummary ? <SupplySummary items={items.data ?? []} categories={categories.data ?? []} equipmentItems={equipmentItems} ready={categories.isSuccess && items.isSuccess && equipment.isSuccess && !categories.isFetching && !items.isFetching && !equipment.isFetching}/>: showReports ? <EquipmentReports units={equipment.data ?? []} items={items.data ?? []} categories={categories.data ?? []} people={people.data ?? []} ready={categories.isSuccess && items.isSuccess && equipment.isSuccess && people.isSuccess && !categories.isFetching && !items.isFetching && !equipment.isFetching && !people.isFetching}/>: showHistory ? <StockHistory categories={categories.data ?? []}/> : showReorder ? <Card title="Reorder needed"
     description="Office supplies at or below their reorder threshold, ready for purchase planning.">
     {reorderItems.length ? <PaginatedRows rows={reorderItems} label="Reorder needed">{rows=><ul className="inventory-stock" aria-label="Supplies needing reorder">{rows.map(item=><li key={item.id}>
       <span className="inventory-category-icon"><Box size={17} aria-hidden="true"/></span>
@@ -209,7 +215,7 @@ export default function Inventory({user}:{user:Profile}) {
       </div>}</PaginatedRows> : <Empty title="No items match your filters"/>}
     </Card>
   </div> : <Card><Empty title="No inventory categories yet"/></Card>)}
-  {!showArchive && !showReorder && !showHistory && Boolean(categories.data?.length) && <div className="inventory-insights">
+  {!showArchive && !showReorder && !showHistory && !showReports && !showSupplySummary && Boolean(categories.data?.length) && <div className="inventory-insights">
     <Card title="Items by category" description="Active item records across your inventory." icon={Layers3}>
       <div className="inventory-distribution">{categories.data?.map(category=>{
         const count=counts.get(category.id) ?? 0
@@ -223,7 +229,7 @@ export default function Inventory({user}:{user:Profile}) {
       {reorderItems.length ? <ul className="inventory-purchase-list">{reorderItems.slice(0,4).map(item=><li key={item.id}><div><strong>{item.name}</strong><small>Reorder threshold: {quantityFormat.format(item.reorder_threshold!)} {item.unit}</small></div><span className="inventory-status low">{quantityFormat.format(item.quantity)} {item.unit} left</span></li>)}</ul> : <p className="muted">Stock levels are above their configured reorder thresholds.</p>}
     </Card>
   </div>}
-  {!showArchive && !showReorder && !showHistory && <Card title="Equipment maintenance" icon={Wrench}
+  {!showArchive && !showReorder && !showHistory && !showReports && !showSupplySummary && <Card title="Equipment maintenance" icon={Wrench}
     description="Scheduled maintenance due within 30 days, including overdue equipment. Returned equipment is excluded.">
     {dueUnits.length ? <PaginatedRows rows={dueUnits} label="Maintenance due">{rows=><ul className="simple-list equipment-due-list">{rows.map(unit=><li key={unit.id}>
       <div><strong>{allItems.find(item=>item.id===unit.item_id)?.name ?? 'Equipment'}</strong><small>{unit.serial_number || 'No serial number'} / {employeeName(unit.assigned_to)}</small><EquipmentCondition unit={unit}/></div>

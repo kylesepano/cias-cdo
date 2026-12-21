@@ -918,3 +918,10 @@ progress { width: 100%; accent-color: var(--teal); }
 :root[data-theme="dark"] .equipment-condition .equipment-due { color: #e6bd67; }
 @media(max-width:1400px) { .inventory-overview { grid-template-columns: repeat(3,minmax(0,1fr)); } }
 @media(max-width:700px) { .inventory-overview { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+.inventory-report-tabs { display: inline-flex; flex-wrap: wrap; margin-bottom: 16px; }
+.inventory-report-note { margin: 12px 0; }
+.supply-summary-stats { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; margin: 16px 0; }
+.supply-summary-stats > div { border: 1px solid var(--line); border-radius: 9px; padding: 12px 14px; background: color-mix(in srgb,var(--teal) 4%,transparent); }
+.supply-summary-stats small { display: block; color: var(--muted); font-size: .75rem; }
+.supply-summary-stats strong { display: block; font-size: 1.12rem; margin-top: 5px; }
+@media(max-width:700px) { .supply-summary-stats { grid-template-columns: 1fr; gap: 8px; } }

@@ -178,3 +178,11 @@ Ready authenticated staff can view/export stock movements, consistent with inven
 ## Equipment condition and maintenance
 
 Ready authenticated staff can read equipment history under the same access as the inventory directory. `directory:edit` is required to record inspections or completed maintenance. The server validates active equipment, condition, notes, dates, and expected version while locking the equipment row; condition/date updates and history commit atomically. The actor is derived from the authenticated session. Registration and return triggers also capture history. There are no client insert/update/delete policies on the history table. Snapshot names/IDs intentionally survive source deletion; only explicit superadmin Inventory/All reset clears the history. Returned units are read-only for maintenance.
+
+## Equipment report exports
+
+Equipment reports retain existing ready-staff inventory and equipment-history read permissions. The report adds no security-definer function or broader database access. Export waits for all required current inventory/employee reads and complete history results, and is disabled on read failure or invalid date ranges. CSV export uses the shared formula-escaping helper, corrected to handle formula-like cells containing newlines. Condition, notes, actor, serial and source-item history snapshots remain immutable through the normal API.
+
+## Monthly supply reporting
+
+Ready staff can preview/export supply summaries using existing inventory and movement read policies. The feature is read-only and introduces no broader permission or write endpoint. Exports wait for complete current-data and monthly-ledger reads; error, invalid-month and empty-result states cannot download misleading partial reports. Existing CSV formula escaping is retained. User-selected past months affect recorded transactions, not current stock/threshold snapshots.
