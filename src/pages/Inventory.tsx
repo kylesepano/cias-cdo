@@ -1,16 +1,17 @@
 ﻿import { useQuery } from '@tanstack/react-query'
-import { Archive, Box, CheckCircle2, CircleAlert, Layers3, Minus, Monitor, Pencil, Plus, Search, Trash2 } from 'lucide-react'
+import { Archive, Box, CheckCircle2, CircleAlert, History, Layers3, Minus, Monitor, Pencil, Plus, Search, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { pages } from '../calendar-data'
 import { can, db, rpc, useAction, useDirectory, values, type Profile } from '../data'
 import { Busy, Button, Card, Dialog, Empty, ErrorText, Field, PageTitle } from '../ui/controls'
 import { useConfirmation } from '../ui/Confirmation'
 import { PaginatedRows } from '../ui/Pagination'
+import { StockHistory, StockTransaction, type StockKind } from './InventoryMovements'
 
 type Category = {id:string;name:string;track_equipment:boolean}
 type Supply = {id:string;category_id:string;name:string;unit:string;quantity:number;updated_at:string;description:string;remarks:string;reorder_threshold:number|null}
 type Equipment = {id:string;item_id:string;serial_number:string|null;assigned_to:string|null;updated_at:string;returned_at:string|null}
-const keys=['inventory-categories','inventory-items','inventory-equipment']
+const keys=['inventory-categories','inventory-items','inventory-equipment','inventory-movements']
 const quantityFormat=new Intl.NumberFormat(undefined,{maximumFractionDigits:2})
 const categoryTypes=[['all','Both'],['equipment','Office equipment'],['supplies','Office supplies']] as const
 
@@ -28,6 +29,8 @@ export default function Inventory({user}:{user:Profile}) {
   const employeeNames=new Map(people.data?.map(person=>[person.id,person.full_name]))
   const employeeName=(id:string|null)=>id ? employeeNames.get(id) ?? 'Employee unavailable' : 'Unassigned'
   const [showArchive,setShowArchive]=useState(false)
+  const [showHistory,setShowHistory]=useState(false)
+  const [transaction,setTransaction]=useState<{item:Supply;kind:StockKind}|null>(null)
   const [showReorder,setShowReorder]=useState(false)
   const [formCategory,setFormCategory]=useState('')
   const [equipmentItem,setEquipmentItem]=useState<Supply|null>(null)
@@ -51,8 +54,6 @@ export default function Inventory({user}:{user:Profile}) {
     item_description:data.description,item_remarks:data.remarks,serial:data.serial || null,assignee:data.assignee || null,
     threshold:data.reorder_threshold ? Number(data.reorder_threshold) : null,
   }),keys,()=>setEditing(null))
-  const adjustStock=useAction(({target,change}:{target:string;change:1|-1})=>
-    rpc('adjust_inventory_quantity',{target,change}),[keys[1]])
   const deleteSupply=useAction((item:Supply)=>rpc('remove_inventory_item',{
     target:item.id,expected_updated_at:item.updated_at,
   }),[keys[1],keys[2]],()=>setDeleting(null))
@@ -109,24 +110,25 @@ export default function Inventory({user}:{user:Profile}) {
   }
   const equipmentForm=trackedCategories.has(formCategory) || (editing && editing!=='new' && equipmentItems.has(editing.id))
   return <div className="inventory-workspace"><PageTitle title="Office Inventory" icon={Box} description="Manage office equipment, assignments, and everyday supplies.">
-    <Button aria-pressed={showReorder} onClick={()=>{setShowReorder(value=>!value);setShowArchive(false)}}>Reorder needed ({reorderItems.length})</Button>
-    <Button aria-pressed={showArchive} onClick={()=>{setShowArchive(value=>!value);setShowReorder(false)}}>{showArchive ? 'Back to inventory' : 'Equipment archive'}</Button>
+    <Button aria-pressed={showReorder} onClick={()=>{setShowReorder(value=>!value);setShowArchive(false);setShowHistory(false)}}>Reorder needed ({reorderItems.length})</Button>
+    <Button aria-pressed={showArchive} onClick={()=>{setShowArchive(value=>!value);setShowReorder(false);setShowHistory(false)}}>{showArchive ? 'Back to inventory' : 'Equipment archive'}</Button>
     {editable && !showArchive && <><Button onClick={()=>openCategoryForm('new')}><Plus size={16}/> Add category</Button>
       <Button variant="primary" disabled={!categories.data?.length} onClick={()=>openItemForm('new')}><Plus size={16}/> {(selectedCategory ? trackedCategories.has(categoryId) : categoryType==='equipment' && Boolean(filteredCategories.length)) ? 'Add equipment' : 'Add item'}</Button></>}
+    <Button aria-pressed={showHistory} onClick={()=>{setShowHistory(value=>!value);setShowArchive(false);setShowReorder(false)}}><History size={16}/> Stock history</Button>
   </PageTitle>
   <ErrorText issue={categories.error || items.error || equipment.error}/>
   {!items.isPending && !equipment.isPending && !categories.isPending && <section className="inventory-overview" aria-label="Inventory overview">
     {[
-      {label:'Active items',value:stock.length,note:'Equipment and supply records',icon:Box,tone:'blue',click:()=>{setStockStatus('all');setCategoryType('all');setCategoryId('');setShowArchive(false);setShowReorder(false)}},
-      {label:'Available equipment',value:availableUnits,note:'Unassigned equipment units',icon:CheckCircle2,tone:'green',click:()=>{setStockStatus('available');setCategoryType('equipment');setCategoryId('');setShowArchive(false);setShowReorder(false)}},
-      {label:'Assigned equipment',value:assignedUnits,note:'Units assigned to employees',icon:Monitor,tone:'blue',click:()=>{setStockStatus('assigned');setCategoryType('equipment');setCategoryId('');setShowArchive(false);setShowReorder(false)}},
-      {label:'Low stock',value:reorderItems.length,note:'Supplies needing reorder',icon:CircleAlert,tone:'amber',click:()=>{setShowReorder(true);setShowArchive(false)}},
-      {label:'Returned',value:archived.length,note:'Equipment in the archive',icon:Archive,tone:'slate',click:()=>{setShowArchive(true);setShowReorder(false)}},
+      {label:'Active items',value:stock.length,note:'Equipment and supply records',icon:Box,tone:'blue',click:()=>{setStockStatus('all');setCategoryType('all');setCategoryId('');setShowArchive(false);setShowHistory(false);setShowReorder(false)}},
+      {label:'Available equipment',value:availableUnits,note:'Unassigned equipment units',icon:CheckCircle2,tone:'green',click:()=>{setStockStatus('available');setCategoryType('equipment');setCategoryId('');setShowArchive(false);setShowHistory(false);setShowReorder(false)}},
+      {label:'Assigned equipment',value:assignedUnits,note:'Units assigned to employees',icon:Monitor,tone:'blue',click:()=>{setStockStatus('assigned');setCategoryType('equipment');setCategoryId('');setShowArchive(false);setShowHistory(false);setShowReorder(false)}},
+      {label:'Low stock',value:reorderItems.length,note:'Supplies needing reorder',icon:CircleAlert,tone:'amber',click:()=>{setShowReorder(true);setShowArchive(false);setShowHistory(false)}},
+      {label:'Returned',value:archived.length,note:'Equipment in the archive',icon:Archive,tone:'slate',click:()=>{setShowArchive(true);setShowReorder(false);setShowHistory(false)}},
     ].map(({label,value,note,icon:Icon,tone,click})=><button type="button" className={'inventory-metric '+tone} key={label} onClick={click}>
       <span className="inventory-metric-icon"><Icon size={23}/></span><span><small>{label}</small><strong>{quantityFormat.format(value)}</strong><span>{note}</span></span>
     </button>)}
   </section>}
-  {categories.isPending || items.isPending || equipment.isPending ? <Busy/> : showReorder ? <Card title="Reorder needed"
+  {categories.isPending || items.isPending || equipment.isPending ? <Busy/> : showHistory ? <StockHistory categories={categories.data ?? []}/> : showReorder ? <Card title="Reorder needed"
     description="Office supplies at or below their reorder threshold, ready for purchase planning.">
     {reorderItems.length ? <PaginatedRows rows={reorderItems} label="Reorder needed">{rows=><ul className="inventory-stock" aria-label="Supplies needing reorder">{rows.map(item=><li key={item.id}>
       <span className="inventory-category-icon"><Box size={17} aria-hidden="true"/></span>
@@ -135,7 +137,7 @@ export default function Inventory({user}:{user:Profile}) {
         {item.description && <small>{item.description}</small>}{item.remarks && <small>{item.remarks}</small>}
       </div>
       <div className="inventory-quantity"><strong>{quantityFormat.format(item.quantity)}</strong><small>{item.unit} left</small></div>
-      {editable && <Button size="small" aria-label={'Edit '+item.name} onClick={()=>openItemForm(item)}>Update stock</Button>}
+      {editable && <Button size="small" onClick={()=>setTransaction({item,kind:'in'})}>Receive stock</Button>}
     </li>)}</ul>}</PaginatedRows> : <Empty title="No supplies need reordering"/>}
   </Card> : showArchive ? <Card title="Returned equipment">
     {archived.length ? <PaginatedRows rows={archived} label="Returned equipment">{rows=><ul className="simple-list">{rows.map(unit=>{
@@ -164,7 +166,7 @@ export default function Inventory({user}:{user:Profile}) {
         </select></Field>
         {(query || categoryType!=='all' || selectedCategory || stockStatus!=='all') && <Button size="small" onClick={()=>{setSearch('');setCategoryType('all');setCategoryId('');setStockStatus('all')}}>Clear filters</Button>}
       </div>
-      <ErrorText issue={adjustStock.error}/>
+
       {visible.length ? <PaginatedRows key={categoryType+'|'+categoryId+'|'+stockStatus+'|'+query} rows={visible} label="Inventory">{rows=><div className="inventory-table-scroll" tabIndex={0} role="region" aria-label="Inventory items">
         <table className="inventory-table"><thead><tr><th>Item</th><th>Category</th><th>Assigned to / Serial number</th><th>Description &amp; remarks</th><th>Quantity</th><th>Status</th><th>Actions</th></tr></thead>
         <tbody>{rows.map(item=>{
@@ -178,14 +180,14 @@ export default function Inventory({user}:{user:Profile}) {
             <td className="inventory-table-notes"><span>{item.description || '?'}</span>{item.remarks && <small>Remarks: {item.remarks}</small>}</td>
             <td><div className="inventory-table-quantity"><strong>{quantityFormat.format(equipmentItems.has(item.id) ? units.length : item.quantity)}</strong><small>{item.unit}</small></div>
               {editable && !isEquipment && <div className="inventory-stepper" role="group" aria-label={'Adjust stock for '+item.name}>
-                <Button size="icon" aria-label={'Remove one unit of '+item.name} disabled={adjustStock.isPending || item.quantity<1} onClick={()=>adjustStock.mutate({target:item.id,change:-1})}><Minus size={14}/></Button>
-                <Button size="icon" aria-label={'Add one unit of '+item.name} disabled={adjustStock.isPending || item.quantity>9999999998.99} onClick={()=>adjustStock.mutate({target:item.id,change:1})}><Plus size={14}/></Button>
+                <Button size="icon" title="Issue stock" aria-label={'Issue stock: '+item.name} disabled={item.quantity<.01} onClick={()=>setTransaction({item,kind:'out'})}><Minus size={14}/></Button>
+                <Button size="icon" title="Receive stock" aria-label={'Receive stock: '+item.name} disabled={item.quantity>=9999999999.99} onClick={()=>setTransaction({item,kind:'in'})}><Plus size={14}/></Button>
               </div>}
             </td>
             <td><span className={'inventory-status '+status}>{statusLabels[status]}</span></td>
             <td><div className="inventory-table-actions">
               {isEquipment && <Button size="small" onClick={()=>setEquipmentItem(item)}>{editable ? (units.some(unit=>unit.assigned_to) ? 'Reassign' : 'Assign') : 'View equipment'}</Button>}
-              {editable && <><Button size="icon" title="Edit item" aria-label={'Edit '+item.name} onClick={()=>openItemForm(item)}><Pencil size={15}/></Button>
+              {editable && <>{!isEquipment && <Button size="small" onClick={()=>setTransaction({item,kind:'adjustment'})} aria-label={'Adjust stock: '+item.name}>Adjust</Button>}<Button size="icon" title="Edit item" aria-label={'Edit '+item.name} onClick={()=>openItemForm(item)}><Pencil size={15}/></Button>
                 {!equipmentItems.has(item.id) && <Button variant="danger" size="icon" title="Delete item" aria-label={'Delete '+item.name} onClick={()=>{deleteSupply.reset();setDeleting(item)}}><Trash2 size={15}/></Button>}
               </>}
             </div></td>
@@ -194,7 +196,7 @@ export default function Inventory({user}:{user:Profile}) {
       </div>}</PaginatedRows> : <Empty title="No items match your filters"/>}
     </Card>
   </div> : <Card><Empty title="No inventory categories yet"/></Card>)}
-  {!showArchive && !showReorder && Boolean(categories.data?.length) && <div className="inventory-insights">
+  {!showArchive && !showReorder && !showHistory && Boolean(categories.data?.length) && <div className="inventory-insights">
     <Card title="Items by category" description="Active item records across your inventory." icon={Layers3}>
       <div className="inventory-distribution">{categories.data?.map(category=>{
         const count=counts.get(category.id) ?? 0
@@ -208,6 +210,7 @@ export default function Inventory({user}:{user:Profile}) {
       {reorderItems.length ? <ul className="inventory-purchase-list">{reorderItems.slice(0,4).map(item=><li key={item.id}><div><strong>{item.name}</strong><small>Reorder threshold: {quantityFormat.format(item.reorder_threshold!)} {item.unit}</small></div><span className="inventory-status low">{quantityFormat.format(item.quantity)} {item.unit} left</span></li>)}</ul> : <p className="muted">Stock levels are above their configured reorder thresholds.</p>}
     </Card>
   </div>}
+  {transaction && <StockTransaction item={transaction.item} initialKind={transaction.kind} close={()=>setTransaction(null)}/>}
   {categoryForm && <Dialog title={categoryToEdit ? 'Edit category' : 'Add category'} close={()=>{if (!categoryBusy) setCategoryForm(null)}}>
     <form className="stack" onSubmit={event=>{
       event.preventDefault()
@@ -249,7 +252,7 @@ export default function Inventory({user}:{user:Profile}) {
     <Field label="Category" wide><select name="category" aria-label="Category" required value={formCategory} onChange={event=>setFormCategory(event.target.value)}>{categories.data?.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></Field>
     {equipmentForm ? <><input type="hidden" name="quantity" value={editing==='new' ? 1 : editing.quantity}/>
       <input type="hidden" name="unit" value={editing==='new' ? 'unit' : editing.unit}/></> : <>
-      <Field label="Quantity"><input name="quantity" type="number" min="0" max="9999999999.99" step="0.01" required defaultValue={editing==='new' ? 0 : editing.quantity}/></Field>
+      <Field label={editing==='new' ? "Initial quantity" : "Current quantity (use stock transactions to change)"}><input readOnly={editing!=='new'} name="quantity" type="number" min="0" max="9999999999.99" step="0.01" required defaultValue={editing==='new' ? 0 : editing.quantity}/></Field>
       <Field label="Unit"><input name="unit" required maxLength={40} placeholder="e.g. reams" defaultValue={editing==='new' ? '' : editing.unit}/></Field>
       <Field label="Reorder threshold (optional)" wide><input name="reorder_threshold" type="number" min="0" max="9999999999.99" step="0.01"
         defaultValue={editing==='new' ? '' : editing.reorder_threshold ?? ''}/></Field>

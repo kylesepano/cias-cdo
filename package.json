@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "provision": "node --env-file-if-exists=.env.provision scripts/provision.mjs",
+    "test:inventory": "node tests/inventory-movements.mjs",
     "test:api": "node --test --test-force-exit tests/local-api.mjs",
     "test:browser": "node tests/browser.mjs",
     "test:routes": "node tests/route-authorization-browser.mjs",

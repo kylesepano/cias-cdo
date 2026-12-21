@@ -179,3 +179,15 @@ The next incomplete milestone is authenticated hosted verification. With an appr
 ## Verification and configuration
 
 See TESTING_REPORT.md. Local verification uses the existing local Supabase stack and Vite. This slice has no new environment variables or service setup.
+
+## Inventory stock movement accountability — December 21, 2026
+
+Implemented receipts, issues, and corrected balances for office supplies. Existing +/- controls open transaction forms. Receipts require a supplier/source; issues require an active receiving employee; all transactions require a date and purpose/reason. Quantity is read-only when editing existing items. Equipment continues to use registration, assignment, and returns.
+
+Migration `202611190076_inventory_movements.sql` adds a snapshot ledger and an atomic, permission-checked stock transaction RPC. Row locking and expected timestamps reject stale/concurrent saves. The database blocks quantity edits through legacy item-save/adjustment APIs without a transaction. Ledger snapshots survive item/category/account deletion. Existing supplies get a clearly labeled migration opening balance; prior movements are not reconstructed. Explicit superadmin Inventory/All resets also clear the ledger.
+
+Stock history provides category, date, and transaction filters, pagination, recorded-by/source/recipient/reason, before/after balances, and CSV export of all filtered rows. Balances follow recording order, including when a transaction is backdated.
+
+Verification: migration applied to local Supabase; `npm run test:inventory` covers persisted transactions, invalid/unauthorized requests, negative stock, concurrent/stale requests, protected history, equipment exclusion, UI forms, CSV filtering, reload, desktop/mobile and dark mode, and inventory reset in a rolled-back transaction. Production build includes TypeScript validation. Hosted deployment is not performed by this milestone.
+
+Next inventory milestone: equipment condition and maintenance history (working/for repair/returned), with permission-checked updates and maintenance dates. No maintenance or purchase-order workflow is included in this slice. The broader enhancement plan's pending office policy/configuration decisions remain unchanged.

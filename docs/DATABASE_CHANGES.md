@@ -188,3 +188,11 @@ Migration `202611190057_accomplishment_workflow_history.sql` records workflow ev
 ## Accomplishment review notifications
 
 Migration `202611190058_accomplishment_review_notifications.sql` links future report workflow events to the existing notifications table. Delivery and deduplication happen in the report transaction. Apply migration 058 before deploying the frontend.
+
+## Inventory stock movements
+
+Apply `202611190076_inventory_movements.sql` before deploying this frontend. It adds `inventory_movements`, the `record_inventory_movement` RPC, a quantity-change audit trigger, and reset compatibility. No new environment variables or paid services are required. Use the normal Supabase migration deployment (`supabase db push` against the linked project after reviewing pending migrations), then deploy the frontend on Vercel.
+
+Existing office supplies receive a migration-time opening balance. This is a starting snapshot, not a reconstruction of historical receipts/issues. Equipment units retain their existing registration/assignment/return behavior. Existing supply quantities must subsequently change through stock transactions, including callers of older item-save or one-unit adjustment functions. Item metadata edits with the unchanged balance remain supported.
+
+Movement names, units, categories, actors and recipients are snapshots. Their IDs deliberately have no foreign keys, preserving history when source records are removed. Explicit superadmin inventory/all reset truncates movement history along with inventory; ordinary item deletion retains the ledger. Backdated dates are supported but before/after balances reflect recording order. History is readable under the existing inventory read permission; writes are performed only by the database trigger and transaction RPC.

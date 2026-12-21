@@ -170,3 +170,7 @@ Only the intended recipient can read the notification. Titles omit employee name
 ## Office Simulator employee actions
 
 The upcoming work preview uses the same calendar, invitation, and task queries as the employee schedule. Existing row policies apply to all records. The Message shortcut opens the existing composer with the linked colleague selected.
+
+## Inventory stock movement accountability
+
+Ready authenticated staff can view/export stock movements, consistent with inventory read access. Only staff with `directory:edit` can record transactions. The server derives the actor from the authenticated session and validates active recipients, supply classification, quantities, dates, and reasons. Each movement and balance update commits or rolls back together. A row lock and expected timestamp protect concurrent changes. Clients cannot insert, edit or delete ledger entries through the API. The legacy direct-quantity API is blocked, while unchanged-quantity metadata edits remain supported. Only the existing explicit superadmin inventory/all reset removes ledger history. Source/recipient/actor/category/item snapshots survive ordinary record deletion.

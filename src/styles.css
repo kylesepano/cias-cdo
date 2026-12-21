@@ -903,3 +903,6 @@ progress { width: 100%; accent-color: var(--teal); }
 :root[data-theme="dark"] .inventory-metric { background: #172923; }
 :root[data-theme="dark"] .inventory-status.low { color: #e6bd67; }
 :root[data-theme="dark"] .inventory-status.assigned { color: #91bdff; }
+.inventory-balance-preview { display: grid; align-content: center; gap: 6px; padding: 12px; border-radius: 8px; background: color-mix(in srgb,var(--teal) 8%,transparent); }
+.inventory-balance-preview small { color: var(--muted); }
+.inventory-balance-preview strong { font-size: 1.15rem; }

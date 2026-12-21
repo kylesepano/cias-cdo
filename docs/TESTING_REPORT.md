@@ -396,3 +396,11 @@ Migration 035 was applied locally. The API suite checks allowed moves, rejected 
 
 - The preceding audit phase milestone passed baseline browser verification. Applied migration 052 locally. All 37 API checks passed, including milestone visibility, edit roles, audit-only scope, stale saves, completion, and removal.
 - Mobile browser checks created an audit milestone, exported it in ICS, opened it from the filtered calendar, and verified completion persisted. Existing project milestone checks, all 8 unit tests, TypeScript checking, production build, and whitespace checks passed. No linter is configured.
+
+## Inventory stock movement verification — December 21, 2026
+
+Run `npm run test:inventory` with local Supabase running and the app at `http://127.0.0.1:5182` (or set `CIAS_APP_URL` to another local origin). The runner creates temporary editor/employee accounts and inventory records and removes its fixtures afterward.
+
+Checks include opening balances; receipts/issues/corrections; source, recipient, reason and date validation; decimals and insufficient stock; atomic failure and concurrent stale requests; authenticated read and write restrictions; immutable ledger snapshots; equipment exclusion; real browser transactions; quantity editor guard; filtered CSV content; date-range validation; history pagination and refresh persistence; employee read-only access; desktop/mobile overflow and dark mode. Inventory reset is exercised inside a SQL transaction that rolls back, preserving pre-existing data.
+
+Manual checks: receive supplies from a source, issue them to an employee, correct a physical count with a reason, check reorder indicators and exported history, and verify the view with office-specific category names and large notes. Existing historical transactions before migration are unavailable. Hosted behavior still needs verification after applying migration 076 and deploying the frontend.
