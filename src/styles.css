@@ -925,3 +925,21 @@ progress { width: 100%; accent-color: var(--teal); }
 .supply-summary-stats small { display: block; color: var(--muted); font-size: .75rem; }
 .supply-summary-stats strong { display: block; font-size: 1.12rem; margin-top: 5px; }
 @media(max-width:700px) { .supply-summary-stats { grid-template-columns: 1fr; gap: 8px; } }
+.inventory-navigation { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px 24px; padding: 15px 18px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+.inventory-navigation-group { min-width: 0; }
+.inventory-navigation-label { display: block; margin: 0 0 7px 8px; font-size: .66rem; font-weight: 750; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+.inventory-navigation-group > div { display: flex; flex-wrap: wrap; gap: 4px; }
+.inventory-navigation .button { box-shadow: none; min-height: 38px; font-size: .8rem; padding: 8px 10px; color: var(--muted); }
+.inventory-navigation .button[aria-pressed=true] { background: color-mix(in srgb,var(--teal) 12%,transparent); color: var(--teal-dark); }
+.inventory-navigation .button:hover { background: color-mix(in srgb,var(--teal) 7%,transparent); color: var(--ink); }
+.inventory-navigation-count { display: inline-grid; place-items: center; padding: 1px 6px; min-width: 20px; border-radius: 5px; background: color-mix(in srgb,#dba52c 19%,transparent); color: var(--ink); font-size: .7rem; }
+:root[data-theme="dark"] .inventory-navigation { background: var(--night-surface); }
+@media(max-width:1150px) { .inventory-navigation { display: grid; grid-template-columns: 1fr; gap: 12px; } }
+@media(max-width:700px) {
+  .inventory-navigation { padding: 12px; }
+  .inventory-navigation-group > div { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .inventory-navigation .button { flex-direction: column; justify-content: flex-start; gap: 5px; padding: 9px 4px; font-size: .72rem; white-space: normal; text-align: center; position: relative; }
+  .inventory-navigation-count { position: absolute; top: 4px; right: 5px; }
+  .inventory-navigation-label { margin-left: 4px; }
+  .inventory-workspace > .page-title .page-title-actions { gap: 8px; }
+}

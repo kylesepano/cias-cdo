@@ -125,15 +125,27 @@ export default function Inventory({user}:{user:Profile}) {
     setEditing(item)
   }
   const equipmentForm=trackedCategories.has(formCategory) || (editing && editing!=='new' && equipmentItems.has(editing.id))
+  const inventoryView=showSupplySummary ? 'summary' : showReports ? 'reports' : showHistory ? 'history' : showReorder ? 'reorder' : showArchive ? 'archive' : 'overview'
+  function selectInventoryView(view:string) {
+    setShowSupplySummary(view==='summary');setShowReports(view==='reports');setShowHistory(view==='history')
+    setShowReorder(view==='reorder');setShowArchive(view==='archive')
+  }
   return <div className="inventory-workspace"><PageTitle title="Office Inventory" icon={Box} description="Manage office equipment, assignments, and everyday supplies.">
-    <Button aria-pressed={showReorder} onClick={()=>{setShowReorder(value=>!value);setShowArchive(false);setShowHistory(false);setShowReports(false);setShowSupplySummary(false)}}>Reorder needed ({reorderItems.length})</Button>
-    <Button aria-pressed={showArchive} onClick={()=>{setShowArchive(value=>!value);setShowReorder(false);setShowHistory(false);setShowReports(false);setShowSupplySummary(false)}}>{showArchive ? 'Back to inventory' : 'Equipment archive'}</Button>
     {editable && !showArchive && <><Button onClick={()=>openCategoryForm('new')}><Plus size={16}/> Add category</Button>
       <Button variant="primary" disabled={!categories.data?.length} onClick={()=>openItemForm('new')}><Plus size={16}/> {(selectedCategory ? trackedCategories.has(categoryId) : categoryType==='equipment' && Boolean(filteredCategories.length)) ? 'Add equipment' : 'Add item'}</Button></>}
-    <Button aria-pressed={showSupplySummary} onClick={()=>{setShowSupplySummary(value=>!value);setShowReports(false);setShowHistory(false);setShowArchive(false);setShowReorder(false)}}><BarChart3 size={16}/> Supply summaries</Button>
-    <Button aria-pressed={showReports} onClick={()=>{setShowReports(value=>!value);setShowSupplySummary(false);setShowHistory(false);setShowArchive(false);setShowReorder(false)}}><FileSpreadsheet size={16}/> Equipment reports</Button>
-    <Button aria-pressed={showHistory} onClick={()=>{setShowHistory(value=>!value);setShowReports(false);setShowSupplySummary(false);setShowArchive(false);setShowReorder(false)}}><History size={16}/> Stock history</Button>
   </PageTitle>
+  <nav className="inventory-navigation" aria-label="Inventory sections">
+    <div className="inventory-navigation-group"><span className="inventory-navigation-label">Browse inventory</span><div>
+      <Button variant="ghost" aria-pressed={inventoryView==='overview'} onClick={()=>selectInventoryView('overview')}><Box size={16} aria-hidden="true"/> Overview</Button>
+      <Button variant="ghost" aria-label={'Reorder needed ('+reorderItems.length+')'} aria-pressed={inventoryView==='reorder'} onClick={()=>selectInventoryView('reorder')}><CircleAlert size={16} aria-hidden="true"/> Reorder needed <span className="inventory-navigation-count" aria-hidden="true">{reorderItems.length}</span></Button>
+      <Button variant="ghost" aria-pressed={inventoryView==='archive'} onClick={()=>selectInventoryView('archive')}><Archive size={16} aria-hidden="true"/> Equipment archive</Button>
+    </div></div>
+    <div className="inventory-navigation-group"><span className="inventory-navigation-label">Reports &amp; history</span><div>
+      <Button variant="ghost" aria-pressed={inventoryView==='summary'} onClick={()=>selectInventoryView('summary')}><BarChart3 size={16} aria-hidden="true"/> Supply summaries</Button>
+      <Button variant="ghost" aria-pressed={inventoryView==='reports'} onClick={()=>selectInventoryView('reports')}><FileSpreadsheet size={16} aria-hidden="true"/> Equipment reports</Button>
+      <Button variant="ghost" aria-pressed={inventoryView==='history'} onClick={()=>selectInventoryView('history')}><History size={16} aria-hidden="true"/> Stock history</Button>
+    </div></div>
+  </nav>
   <ErrorText issue={categories.error || items.error || equipment.error || (showReports && people.error)}/>
   {!items.isPending && !equipment.isPending && !categories.isPending && <section className="inventory-overview" aria-label="Inventory overview">
     {[
