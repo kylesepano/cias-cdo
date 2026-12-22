@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "provision": "node --env-file-if-exists=.env.provision scripts/provision.mjs",
+    "test:calendar:resize": "node tests/calendar-resize.mjs",
     "test:mobile:usability": "node tests/mobile-usability.mjs",
     "test:inventory:hosted": "node tests/hosted-inventory.mjs",
     "test:inventory:acceptance": "tsc --noEmit && vitest run && node scripts/check-inventory.mjs",

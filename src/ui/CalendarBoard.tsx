@@ -149,7 +149,10 @@ export function CalendarBoard({items,onRangeChange,onSelect,colorFor,initialView
         setMonth(current=>({...current,picked}))
       }}
       dayHeaderFormat={compactMonth ? {weekday:'narrow'} : undefined}
-      dayCellContent={compactMonth ? ({date})=>{
+      // Both layouts must remain React content. Falling back to undefined/plain
+      // text leaves the previous React portal beside FullCalendar's native text.
+      dayCellContent={({date,dayNumberText})=>{
+        if (!compactMonth) return <span>{dayNumberText}</span>
         const dateTime=day(date.toISOString())
         const iso=dateTime.toISODate()!
         const entries=!dateFilter || iso>=dateFilter.first && iso<=dateFilter.last ? eventsOnDate(visibleItems,iso) : []
@@ -162,7 +165,7 @@ export function CalendarBoard({items,onRangeChange,onSelect,colorFor,initialView
             {entries.length>indicatorCount && <span>+{entries.length-indicatorCount}</span>}
           </span>
         </span>
-      } : undefined}
+      }}
       datesSet={range => {
         onRangeChange?.([range.start.toISOString(),range.end.toISOString()])
         setHeading(range.view.title)
