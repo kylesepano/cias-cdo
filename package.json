@@ -7,6 +7,8 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "provision": "node --env-file-if-exists=.env.provision scripts/provision.mjs",
+    "test:inventory:acceptance": "tsc --noEmit && vitest run && node scripts/check-inventory.mjs",
+    "test:inventory:issuance": "node tests/supply-issuance.mjs",
     "test:inventory:summary": "node tests/supply-summary.mjs",
     "test:equipment:reports": "node tests/equipment-reports.mjs",
     "test:equipment": "node tests/equipment-maintenance.mjs",

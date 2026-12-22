@@ -212,3 +212,11 @@ Report category means the current category, not the category at the time of a hi
 ## Monthly supply summaries
 
 No migration is added. Consumption reads `inventory_movements` by transaction month; planning also reads current inventory/category/equipment data. Existing migrations through 077 remain the frontend prerequisites. Historical rows group by saved item ID, category ID and exact unit. Planning sums issues for the current item/unit without conversion; quantities and thresholds are current rather than historical. Current supplies with no recorded activity show zero recorded usage, not a claim that actual consumption was zero before tracking. No historical opening/closing stock is reconstructed.
+
+## Employee supply issuance report
+
+No database migration is added. The report reads existing `inventory_movements` rows with kind `out`, using the stored recipient ID/name, item/category snapshots, purpose, issuing actor, dates and balances. Existing migrations through 077 remain the app prerequisites. Date/category/recipient filters do not rely on live source records; removed employees/supplies/categories remain represented by their snapshots. Before/after balances follow transaction recording order, including backdated issues, and are not reconstructed historical balances. No environment changes are required for deployment.
+
+## Inventory release acceptance
+
+This milestone adds no schema or migration. The acceptance runner validates existing migrations through 077 against local Supabase and rolls back all reset probes. Reset UI text now accurately includes both stock/issuance and equipment maintenance history. Hosted applied migrations are still to be verified before deployment; the local gate does not apply them remotely. See `INVENTORY_ACCEPTANCE.md`.

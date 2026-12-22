@@ -6,10 +6,11 @@ import { db, day, downloadCsv, now } from '../data'
 import { consumptionSummary, reorderSummary, type StockMovement, type SupplyCategory, type SupplyRecord } from '../inventory-summary'
 import { Busy, Button, Card, Empty, ErrorText, Field } from '../ui/controls'
 import { PaginatedRows } from '../ui/Pagination'
+import { SupplyIssuanceReport } from './SupplyIssuanceReport'
 const format=new Intl.NumberFormat(undefined,{maximumFractionDigits:2})
 
 export function SupplySummary({items,categories,equipmentItems,ready}:{items:SupplyRecord[];categories:SupplyCategory[];equipmentItems:Set<string>;ready:boolean}) {
-  const [view,setView]=useState<'consumption'|'planning'>('consumption')
+  const [view,setView]=useState<'consumption'|'planning'|'issuance'>('consumption')
   const [month,setMonth]=useState(now().toFormat('yyyy-MM'))
   const [category,setCategory]=useState('')
   const [categoryLabel,setCategoryLabel]=useState('')
@@ -17,7 +18,7 @@ export function SupplySummary({items,categories,equipmentItems,ready}:{items:Sup
   const [review,setReview]=useState('all')
   const start=day(month+'-01')
   const valid=/^\d{4}-\d{2}$/.test(month) && start.isValid && month<=now().toFormat('yyyy-MM')
-  const movements=useQuery({queryKey:['inventory-movements','monthly-summary',month],enabled:ready && valid,queryFn:()=>pages<StockMovement>((a,b)=>db.from('inventory_movements')
+  const movements=useQuery({queryKey:['inventory-movements','monthly-summary',month],enabled:ready && valid && view!=='issuance',queryFn:()=>pages<StockMovement>((a,b)=>db.from('inventory_movements')
     .select('id,item_id,item_name,category_id,category_name,unit,kind,quantity_change,created_at')
     .gte('movement_date',start.toISODate()!).lt('movement_date',start.plus({months:1}).toISODate()!).order('created_at').order('id').range(a,b))})
   const records=movements.data ?? []
@@ -41,12 +42,14 @@ export function SupplySummary({items,categories,equipmentItems,ready}:{items:Sup
       'Needs reorder review':row.needsReorder ? 'Yes' : 'No','Threshold configured':row.threshold==null ? 'No' : 'Yes',
     })),`cias-reorder-planning-${month}.csv`)
   }
-  return <Card title="Supply summaries" icon={BarChart3} description="Recorded monthly usage and current stock for replenishment planning."
-    action={<Button size="small" disabled={!isReady || !count} onClick={exportReport}><Download size={14}/> Export CSV</Button>}>
-    <div className="segmented inventory-report-tabs" role="group" aria-label="Supply summary type">
+  return <Card title="Supply summaries" icon={BarChart3} description="Supply usage, employee issues, and replenishment planning."
+    action={view!=='issuance' && <Button size="small" disabled={!isReady || !count} onClick={exportReport}><Download size={14}/> Export CSV</Button>}>
+    <div className="segmented inventory-report-tabs inventory-supply-tabs" role="group" aria-label="Supply summary type">
       <button type="button" aria-pressed={view==='consumption'} onClick={()=>setView('consumption')}>Monthly consumption</button>
       <button type="button" aria-pressed={view==='planning'} onClick={()=>setView('planning')}>Reorder planning</button>
+      <button type="button" aria-pressed={view==='issuance'} onClick={()=>setView('issuance')}>Employee issuance</button>
     </div>
+    {view==='issuance' ? <SupplyIssuanceReport ready={ready}/> : <>
     <div className="inventory-filterbar">
       <Field label="Month"><input type="month" aria-label="Summary month" value={month} max={now().toFormat('yyyy-MM')} onChange={e=>setMonth(e.target.value)}/></Field>
       <Field label={view==='consumption' ? 'Recorded category' : 'Current category'}><select aria-label="Summary category" value={category} onChange={e=>{setCategory(e.target.value);setCategoryLabel(e.target.selectedOptions[0].text)}}><option value="">All categories</option>{[...categoryOptions].map(([id,name])=><option value={id} key={id}>{name}</option>)}</select></Field>
@@ -74,5 +77,6 @@ export function SupplySummary({items,categories,equipmentItems,ready}:{items:Sup
       </>}
     </>}
     <p className="muted inventory-report-note">All matching pages are included in CSV. Only transactions recorded since stock tracking began are available. Backdated entries can change a previously viewed month.</p>
+    </>}
   </Card>
 }

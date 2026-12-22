@@ -943,3 +943,7 @@ progress { width: 100%; accent-color: var(--teal); }
   .inventory-navigation-label { margin-left: 4px; }
   .inventory-workspace > .page-title .page-title-actions { gap: 8px; }
 }
+@media(max-width:700px) {
+  .inventory-supply-tabs { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); width: 100%; }
+  .inventory-supply-tabs > button { display: flex; align-items: center; justify-content: center; min-height: 45px; padding: 8px 4px; white-space: normal; font-size: .76rem; line-height: 1.35; text-align: center; }
+}

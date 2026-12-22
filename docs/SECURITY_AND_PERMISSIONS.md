@@ -186,3 +186,11 @@ Equipment reports retain existing ready-staff inventory and equipment-history re
 ## Monthly supply reporting
 
 Ready staff can preview/export supply summaries using existing inventory and movement read policies. The feature is read-only and introduces no broader permission or write endpoint. Exports wait for complete current-data and monthly-ledger reads; error, invalid-month and empty-result states cannot download misleading partial reports. Existing CSV formula escaping is retained. User-selected past months affect recorded transactions, not current stock/threshold snapshots.
+
+## Employee issuance reporting
+
+The employee-issuance report introduces no write API or additional database privileges. Ready staff use existing inventory-ledger read policies for preview/CSV, including issues to other employees as already visible in Stock history. Signed-out users cannot read the ledger. Recipient/category filters use stable snapshot IDs; current directory changes do not change historical names. CSV download is disabled until complete successful reads and a valid range produce matching records. The existing formula-safe CSV helper is reused.
+
+## Inventory acceptance safeguards
+
+The local production acceptance runner tests the existing read/edit/reset role matrix, including inactive and gated accounts, direct table-write restrictions, and all reset authorization/confirmation guards. Reset probes always roll back. System admin/superadmin sessions created by QA sign out locally; a separate control session verifies that other root sessions remain valid. Hosted credentials and service-role secrets are not passed to the browser build: the preview uses only the local public API URL/key. No production reset or new permission is introduced.

@@ -8,7 +8,7 @@ const app=new URL(process.env.CIAS_APP_URL || 'http://127.0.0.1:5182')
 assert.ok(['localhost','127.0.0.1'].includes(app.hostname),'Local app required')
 const suffix=randomBytes(5).toString('hex'),password='StockQA'+suffix
 const users=[],items=[],categories=[]
-let browser
+let browser,rootAPI
 const ok=async q=>{const{data,error}=await q;assert.equal(error,null,error?.message);return data}
 const denied=async q=>assert.ok((await q).error,'Request should be rejected')
 async function person(name,capabilities=[]) {
@@ -90,14 +90,15 @@ try{
   const superadmin=await ok(service.from('profiles').select('id').eq('system_role','superadmin').eq('active',true).single())
   const {user:rootUser}=await ok(service.auth.admin.getUserById(superadmin.id))
   const {properties:rootLink}=await ok(service.auth.admin.generateLink({type:'magiclink',email:rootUser.email}))
-  const rootAPI=client();const{session:rootSession}=await ok(rootAPI.auth.verifyOtp({type:'magiclink',token_hash:rootLink.hashed_token}))
+  rootAPI=client();const{session:rootSession}=await ok(rootAPI.auth.verifyOtp({type:'magiclink',token_hash:rootLink.hashed_token}))
   const claims=Buffer.from(rootSession.access_token.split('.')[1],'base64url').toString('utf8').replaceAll("'","''")
   const resetSQL=`begin; select set_config('request.jwt.claims','${claims}',true); select set_config('request.jwt.claim.sub','${superadmin.id}',true); select public.reset_workspace_data('inventory','DELETE DATA'); do $$ begin if exists(select 1 from public.inventory_movements) or exists(select 1 from public.inventory_equipment_history) then raise exception 'Inventory histories not reset'; end if; end $$; rollback;`
   execFileSync('docker',['exec','-i','supabase_db_cias-cdo','psql','-U','postgres','-v','ON_ERROR_STOP=1','-qAt'],{input:resetSQL,encoding:'utf8',stdio:['pipe','pipe','pipe']})
-  await rootAPI.auth.signOut()
+  await rootAPI.auth.signOut({scope:'local'})
   assert.equal((await ledger()).length,12)
   console.log('PASS reset: inventory reset includes ledger; reset test rolled back without changing existing data.')
 }finally{
+  await rootAPI?.auth.signOut({scope:'local'})
   await browser?.close()
   if(items.length){await service.from('inventory_equipment_history').delete().in('item_id',items);await service.from('inventory_equipment').delete().in('item_id',items);await service.from('inventory_movements').delete().in('item_id',items);await service.from('inventory_items').delete().in('id',items)}
   if(categories.length)await service.from('inventory_categories').delete().in('id',categories)
