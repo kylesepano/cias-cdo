@@ -194,3 +194,7 @@ The employee-issuance report introduces no write API or additional database priv
 ## Inventory acceptance safeguards
 
 The local production acceptance runner tests the existing read/edit/reset role matrix, including inactive and gated accounts, direct table-write restrictions, and all reset authorization/confirmation guards. Reset probes always roll back. System admin/superadmin sessions created by QA sign out locally; a separate control session verifies that other root sessions remain valid. Hosted credentials and service-role secrets are not passed to the browser build: the preview uses only the local public API URL/key. No production reset or new permission is introduced.
+
+## Hosted inventory smoke safeguards
+
+The hosted smoke requires explicit approved app/Supabase origins and credentials supplied through the process environment. No credentials are embedded in test source. Page routing allows only reads to those origins, a single username login, and three named read RPCs; business mutations, account changes and resets are blocked. Authenticated schema probes are fixed GET requests. CSV contents remain in memory and are not logged or copied into the workspace. Cleanup explicitly logs out only the newly created Auth session with `scope=local`; existing user sessions are not globally revoked. This does not broaden app permissions or verify every hosted role.

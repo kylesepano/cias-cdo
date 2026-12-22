@@ -220,3 +220,7 @@ No database migration is added. The report reads existing `inventory_movements` 
 ## Inventory release acceptance
 
 This milestone adds no schema or migration. The acceptance runner validates existing migrations through 077 against local Supabase and rolls back all reset probes. Reset UI text now accurately includes both stock/issuance and equipment maintenance history. Hosted applied migrations are still to be verified before deployment; the local gate does not apply them remotely. See `INVENTORY_ACCEPTANCE.md`.
+
+## Hosted inventory smoke
+
+No migration or hosted database configuration was changed. Authenticated reads confirmed availability of the inventory tables/columns needed by the current UI through migration 077, but remote migration-history records were not inspected. The new hosted test uses existing read APIs and account sign-in/session cleanup; it intentionally cannot create stock/equipment/reset test records. Test-only `CIAS_STAGING_*` process variables are reused and introduce no Vercel runtime settings.

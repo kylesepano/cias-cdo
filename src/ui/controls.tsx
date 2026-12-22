@@ -72,7 +72,8 @@ export function Dialog({title,children,close,initialFocus}:{title:string;childre
   },[initialFocus])
   return <dialog ref={ref} className="dialog" aria-labelledby={id} onCancel={event=>{event.preventDefault();close()}}
     onClick={event => { if (event.target === event.currentTarget) close() }}>
-    <div className="dialog-inner"><div className="dialog-head"><h2 id={id}>{title}</h2><Button size="icon" variant="ghost" aria-label="Close" onClick={close}><X size={19} /></Button></div>{children}</div>
+    <div className="dialog-head"><h2 id={id}>{title}</h2><Button size="icon" variant="ghost" aria-label="Close" onClick={close}><X size={19} /></Button></div>
+    <div className="dialog-inner">{children}</div>
   </dialog>
 }
 export function StaffPicker({people,selected,setSelected,label='Personnel',requiredIds=[]}:{people:Person[];selected:string[];setSelected:(next:string[])=>void;label?:string;requiredIds?:string[]}) {
