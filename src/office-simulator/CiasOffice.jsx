@@ -6,7 +6,7 @@ import { useEvents, useExceptions } from '../calendar-data'
 import { expandEvents } from '../recurrence'
 import { Busy, Button, ErrorText } from '../ui/controls'
 import Simulator from './App.jsx'
-import { linkExactMatches, readOfficeExport, starterOffice } from './data/ciasOffice.js'
+import { linkExactMatches, populateEmptyOffice, readOfficeExport, starterOffice } from './data/ciasOffice.js'
 import { day as simulationDay } from './data/employees.js'
 import Overtime from './ui/Overtime.jsx'
 import LinkedEmployeeDetails from './ui/LinkedEmployeeDetails'
@@ -142,6 +142,14 @@ export default function CiasOffice({ user }) {
     void save({ ...data, staff }, true).catch(setIssue)
   }
 
+  async function setupEmployees() {
+    try {
+      await save(populateEmptyOffice(shared?.data ?? starterOffice, directory.data), true)
+    } catch (error) {
+      setIssue(error)
+    }
+  }
+
   async function reload() {
     if (inFlight.current) return
     inFlight.current = true
@@ -203,7 +211,7 @@ export default function CiasOffice({ user }) {
         <label>Office export <input type="file" accept=".json,application/json" onChange={selectImport} disabled={busy || conflict} /></label>
         {pendingImport
           ? <Button disabled={busy || conflict || !directory.data} onClick={() => setup(pendingImport)}>Import {pendingImport.staff.length} avatars</Button>
-          : <Button variant="outline" disabled={busy || conflict || !directory.data} onClick={() => setup(starterOffice)}>Use supplied layout</Button>}
+          : <Button variant="outline" disabled={busy || conflict || !directory.data?.length} onClick={() => void setupEmployees()}>Use supplied layout</Button>}
       </div>}
     </section>}
     {canManage && directory.error && <ErrorText issue={directory.error} />}
@@ -213,6 +221,13 @@ export default function CiasOffice({ user }) {
 
   return <div className="office-page">
     <ErrorText issue={issue} />
+    {(!shared || shared.data.staff.length === 0) && <section className="office-roster-notice" aria-label="Office employee setup">
+      <span>{shared ? 'The saved office has no employee avatars.' : 'No shared office has been set up. This is the supplied layout.'}
+        {' '}{canManage ? `Create linked avatars from the active CIAS employee directory.${!shared ? ' To restore your previous avatars and seating instead, import your office export through Set up office.' : ''}` : 'Ask an office administrator to set up the employee avatars.'}</span>
+      {canManage && <Button size="small" disabled={busy || conflict || !directory.data?.length || Boolean(directory.error)}
+        onClick={() => void setupEmployees()}>Create employee avatars{directory.data ? ` (${directory.data.length})` : ''}</Button>}
+      {directory.error && <ErrorText issue={directory.error} />}
+    </section>}
     {conflict && <div className="office-conflict" role="alert">
       <p>Someone saved a newer office. Reload to use their version and discard any open drafts.</p>
       <Button onClick={() => void reload()} disabled={busy}>Reload shared office</Button>

@@ -1,11 +1,48 @@
 import { avatars, genders } from './avatars.js'
 import { employees, statuses } from './employees.js'
 import { originalDesign } from './officeDesign.js'
-import { cleanStatusNote } from './roster.js'
+import { cleanStatusNote, newEmployee } from './roster.js'
 import { prepareLayout } from '../sim/editorLayout.js'
 
 export const starterOffice = { design: originalDesign, defaultDesign: originalDesign, staff: [] }
 export const exportFormat = 'cias-office-browser-v1'
+
+// Appearance defaults only. Identity always comes from the directory record ID.
+const staffLooks = [
+  ['Charry May Bagongon', 'bagongon', 'woman'], ['Marissa Barcelona', 'barcelona', 'woman'],
+  ['Kyle Czepano Dacalos', 'dacalos', 'man'], ['Michelle Dampog', 'dampog', 'woman'],
+  ['Cherrybelle Lao', 'lao', 'woman'], ['Kim Lao', 'lao2', 'man'],
+  ['Sherlyn Mae Lasacar', 'lasacar', 'woman'], ['Honolito Lee', 'lee', 'man'],
+  ['Jhonel Mira', 'mira', 'man'], ['Daphny Roa', 'roa', 'woman'],
+  ['Francence Sellote', 'sellote', 'woman'], ['Kristine Jeremy Yare', 'yare', 'woman'],
+]
+
+export function populateEmptyOffice(data, directory) {
+  if (data.staff.length) throw new Error('This office already has avatars. Use Employee links to preserve their workstations and appearance.')
+  if (!Array.isArray(directory) || !directory.length) throw new Error('No active CIAS employees are available. Check the employee directory first.')
+  if (new Set(directory.map(record => record.id)).size !== directory.length) throw new Error('The employee directory contains duplicate IDs. Reload before setting up the office.')
+  const { office } = restoreOffice(data)
+  const desks = office.layout.workstations
+  if (directory.length > desks.length) throw new Error(`There are ${directory.length} employees but only ${desks.length} workstations. Add workstations in Edit office, or import an office with enough desks, before creating the roster.`)
+  const reserved = new Map([['cherrybelle lao', 'e1'], ['kim lao', 'e2']])
+  const occupied = new Set()
+  const reservedDesks = new Set(directory.map(record => reserved.get(normalizeName(record.full_name))).filter(Boolean))
+  const staff = []
+  for (const record of [...directory].sort((a, b) => a.full_name.localeCompare(b.full_name))) {
+    const preferred = reserved.get(normalizeName(record.full_name))
+    const desk = desks.find(desk => desk.id === preferred && !occupied.has(desk.id)) ??
+      desks.find(desk => !occupied.has(desk.id) && !reservedDesks.has(desk.id)) ??
+      desks.find(desk => !occupied.has(desk.id))
+    occupied.add(desk.id)
+    const person = newEmployee(staff, desk.id)
+    const look = staffLooks.find(([name]) => normalizeName(name) === normalizeName(record.full_name))
+    staff.push({ ...person, id: `cias-${record.id}`, employeeId: record.id,
+      name: record.full_name, role: record.designation,
+      ...(look && { avatar: `staff-${look[1]}`, gender: look[2] }),
+    })
+  }
+  return { ...data, staff }
+}
 
 export function restoreOffice(data) {
   const office = prepareLayout(data.design)
