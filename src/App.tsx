@@ -19,6 +19,7 @@ const OfficeSimulator=lazy(()=>import('./office-simulator/CiasOffice'))
 const Calendar=lazy(()=>import('./pages/Calendar'))
 const Events=lazy(()=>import('./pages/Events'))
 const Inventory=lazy(()=>import('./pages/Inventory'))
+const Knowledge=lazy(()=>import('./pages/Knowledge'))
 const SignedOutCalendar=lazy(()=>import('./pages/SignedOutCalendar'))
 const Messages=lazy(()=>import('./pages/Messages'))
 const Tasks=lazy(()=>import('./pages/Work').then(module=>({default:module.Tasks})))
@@ -48,6 +49,7 @@ const nav = [
   {title:'OFFICE',items:[
     {href:'/events',label:'Events',icon:List},
     {href:'/inventory',label:'Inventory',icon:Box},
+    {href:'/knowledge',label:'Knowledge Repository',icon:FolderOpen},
     {href:'/messages',label:'Messages',icon:MessageSquare},{href:'/announcements',label:'Announcements',icon:Megaphone},
     {href:'/leave',label:'Leave',icon:Umbrella},{href:'/employees',label:'Employees',icon:UsersRound},
     {href:'/reports',label:'Reports',icon:FileChartColumn},
@@ -100,6 +102,7 @@ export default function App() {
     <Route index element={<Calendar user={user}/>}/><Route path="/calendar" element={<Navigate to="/" replace/>}/>
     <Route path="/events" element={<Events user={user}/>}/>
     <Route path="/inventory" element={<Inventory user={user}/>}/>
+    <Route path="/knowledge" element={<Knowledge user={user}/>}/>
     <Route path="/office-simulator" element={<OfficeSimulator user={user}/>}/>
     <Route path="/dashboard" element={<Dashboard user={user}/>}/>
     <Route path="/tasks" element={<Tasks user={user}/>}/><Route path="/engagements" element={<Engagements user={user}/>}/>

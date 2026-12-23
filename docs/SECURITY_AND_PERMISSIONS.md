@@ -198,3 +198,7 @@ The local production acceptance runner tests the existing read/edit/reset role m
 ## Hosted inventory smoke safeguards
 
 The hosted smoke requires explicit approved app/Supabase origins and credentials supplied through the process environment. No credentials are embedded in test source. Page routing allows only reads to those origins, a single username login, and three named read RPCs; business mutations, account changes and resets are blocked. Authenticated schema probes are fixed GET requests. CSV contents remain in memory and are not logged or copied into the workspace. Cleanup explicitly logs out only the newly created Auth session with `scope=local`; existing user sessions are not globally revoked. This does not broaden app permissions or verify every hosted role.
+
+## Knowledge Repository
+
+The separate private cias-knowledge bucket admits only reserved owner upload paths. Only published, unarchived files can be downloaded by ready employees; pending file reads belong to the uploader. Published files cannot be replaced or deleted through employee Storage permissions. File publication and pending storage changes serialize on the same metadata row. Ready staff acknowledge only themselves, once, using a server timestamp; direct receipt writes are revoked. Authors and notices managers can archive/restore, retaining receipts and content. The acknowledgment count uses current active employees, with historical inactive receipts separately listed. Existing cias-private attachments remain disabled. See KNOWLEDGE_REPOSITORY.md.

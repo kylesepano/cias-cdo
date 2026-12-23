@@ -8,7 +8,7 @@ const resetOptions = {
   inventory:{name:'Inventory',description:'Delete every inventory category, supply, stock balance, stock movement and employee issuance record, equipment record (including returned equipment), and equipment maintenance history.'},
   leave:{name:'Leave',description:'Delete leave requests, decisions, balances, credit history, and linked calendar entries. Leave types remain available.'},
   calendar:{name:'Calendar',description:'Delete saved calendar events, recurring schedules, reminders, and attendance records. Leave entries, birthdays, and work deadlines stay on the calendar.'},
-  all:{name:'All workspace data',description:'Delete Inventory (including stock/issuance and equipment maintenance history), Leave, saved Calendar events, projects, audits, tasks, messages, announcements, reports, training records, overtime, the shared Simulator, and notifications. Staff accounts, the employee directory, and office settings remain available.'},
+  all:{name:'All workspace data',description:'Delete Inventory (including stock/issuance and equipment maintenance history), Leave, saved Calendar events, projects, audits, tasks, messages, announcements, reports, training records, overtime, the shared Simulator, and notifications. Staff accounts, the employee directory, office settings, and Knowledge Repository files and acknowledgments remain available.'},
 } as const
 type ResetScope = keyof typeof resetOptions
 const confirmationText='DELETE DATA'

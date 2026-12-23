@@ -224,3 +224,7 @@ This milestone adds no schema or migration. The acceptance runner validates exis
 ## Hosted inventory smoke
 
 No migration or hosted database configuration was changed. Authenticated reads confirmed availability of the inventory tables/columns needed by the current UI through migration 077, but remote migration-history records were not inspected. The new hosted test uses existing read APIs and account sign-in/session cleanup; it intentionally cannot create stock/equipment/reset test records. Test-only `CIAS_STAGING_*` process variables are reused and introduce no Vercel runtime settings.
+
+## Knowledge Repository
+
+Migration 202611190078_knowledge_repository.sql adds employee file metadata, immutable reading acknowledgments, and the private cias-knowledge Storage bucket. Apply this migration before the frontend. Publication checks the actual uploaded object; restricted RPCs/RLS enforce owner-only pending uploads, ready-staff reads, self-only acknowledgments and author/notices-manager archival. Existing workspace reset scopes preserve repository files and receipts. See KNOWLEDGE_REPOSITORY.md for deployment, storage limits, recovery and tests.

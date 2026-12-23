@@ -13,6 +13,7 @@ CIAS is a Vite, React and TypeScript app using React Query, React Router, Supaba
 | Events | Calendar-backed records and RSVP | Verified attendance, printable sheets and reporting eligibility |
 | Messages | Private direct and group chats, realtime and unread counts | Replies, search, reactions, scoped files and conversation controls |
 | Announcements | Publishing, notifications, acknowledgments | Publication lifecycle, targeting and acknowledgment summaries |
+| Knowledge Repository | Private employee file uploads and downloads | Published resources, search/pagination, employee reading receipts, notifications, archive/restore and interrupted-upload recovery delivered. Hosted verification remains open. |
 | Leave | Credits, hourly and daily applications, supervisor cancellation review | Overlap warnings, the credit ledger, and configurable leave-type eligibility and charging are delivered. Printable management summaries are delivered. Entitlement and accrual remain open. |
 | Employees | Employee directory and account-linked identity | Office profile details and permission-aware reporting hierarchy delivered. Date-based availability and permissions-aware work, schedule, accomplishment, leave history, training, and activity history tabs are delivered. |
 | Audit Engagements | Team, scoped tasks and dates | Configurable phases, phase history, calendar-linked milestones, monthly schedules with overdue filtering, permission-scoped team workload, and six workspace tabs delivered. Confidential file storage remains open. |

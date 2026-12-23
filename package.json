@@ -4,6 +4,7 @@
   "description": "",
   "scripts": {
     "test": "vitest run",
+    "test:knowledge": "node tests/knowledge-repository.mjs",
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "provision": "node --env-file-if-exists=.env.provision scripts/provision.mjs",

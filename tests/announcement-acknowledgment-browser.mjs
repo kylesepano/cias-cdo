@@ -44,6 +44,8 @@ async function checkHeaderKeyboard(page,path) {
   assert.equal(await account.getAttribute('aria-controls'),await shortcuts.getAttribute('id'))
   assert.ok(await focused(account))
   await page.keyboard.press('Tab')
+  assert.ok(await focused(shortcuts.getByRole('link',{name:'My profile',exact:true})))
+  await page.keyboard.press('Tab')
   assert.ok(await focused(shortcuts.getByRole('link',{name:'Settings',exact:true})))
   await page.keyboard.press('Tab')
   assert.ok(await focused(shortcuts.getByRole('button',{name:'Sign out'})))
